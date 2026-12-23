@@ -1,0 +1,36 @@
+unit ValveOnOff
+scan 100ms
+
+test "normal stroke"
+  interlockOk = true
+  closedFeedback = true
+  run 1 scan
+  expect isClosed and not openCmd
+  openRequest = true
+  run 1 scan
+  expect openCmd and not isOpen
+  closedFeedback = false
+  run 3s
+  openFeedback = true
+  run 1 scan
+  expect isOpen and not fault
+
+test "stuck valve faults and closes"
+  interlockOk = true
+  openRequest = true
+  run 9s
+  expect not fault
+  run 2s
+  expect fault
+  run 1 scan
+  expect not openCmd
+
+test "both switches on is a fault"
+  interlockOk = true
+  openFeedback = true
+  closedFeedback = true
+  run 11s
+  expect fault and not isOpen and not isClosed
+
+fuzz "never opens without the interlock" 5000 scans
+  always interlockOk or not openCmd

@@ -1,0 +1,33 @@
+unit LimitAlarm
+scan 100ms
+
+test "high limit with deadband and delay"
+  enable = true
+  isHighLimit = true
+  limitValue = 90.0
+  deadband = 2.0
+  value = 91.0
+  run 1s
+  expect not active
+  run 1500ms
+  expect active
+  value = 89.0
+  run 1s
+  expect active
+  value = 87.9
+  run 1 scan
+  expect not active
+
+test "low limit"
+  enable = true
+  limitValue = 10.0
+  deadband = 1.0
+  value = 9.0
+  run 3s
+  expect active
+  value = 11.5
+  run 1 scan
+  expect not active
+
+fuzz "off means off" 3000 scans
+  always enable or not active

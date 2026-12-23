@@ -1,0 +1,25 @@
+﻿MultiLingualTexts:
+  - id: BLOCK_TITLE
+    en-US: Forward/reverse motor with interlock and changeover delay
+  - id: VAR_1
+    en-US: stop pushbutton wired NC, so TRUE means not pressed
+  - id: VAR_2
+    en-US: all interlocks healthy
+  - id: VAR_3
+    en-US: standstill time before the other direction may start
+  - id: NW1_TITLE
+    en-US: Forward
+  - id: NW1_COMMENT
+    en-US: Reverse and its changeover delay both block forward.
+  - id: NW2_TITLE
+    en-US: Reverse
+  - id: NW2_COMMENT
+    en-US: Forward and its changeover delay both block reverse.
+  - id: NW3_TITLE
+    en-US: Changeover delay after forward
+  - id: NW3_COMMENT
+    en-US: Stays on for changeoverTime after forward stops.
+  - id: NW4_TITLE
+    en-US: Changeover delay after reverse
+  - id: NW4_COMMENT
+    en-US: Stays on for changeoverTime after reverse stops.

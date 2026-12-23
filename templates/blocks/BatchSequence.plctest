@@ -1,0 +1,52 @@
+unit BatchSequence
+scan 100ms
+
+test "one full batch"
+  stopOk = true
+  startPb = true
+  run 1 scan
+  expect fillValve
+  startPb = false
+  levelLow = true
+  run 10s
+  levelHigh = true
+  run 1 scan
+  expect mixer and not fillValve
+  run 29s
+  expect mixer
+  run 2s
+  expect drainValve and not mixer
+  levelHigh = false
+  run 5s
+  levelLow = false
+  run 1 scan
+  expect done and not drainValve
+  run 1 scan
+  expect not done and stateNumber = 0
+
+test "filling too long is a fault"
+  stopOk = true
+  startPb = true
+  run 1 scan
+  run 1m59s
+  expect fillValve
+  run 2s
+  expect stateNumber = 90 and not fillValve
+  resetPb = true
+  run 1 scan
+  expect stateNumber = 0
+
+test "stop works while mixing"
+  stopOk = true
+  startPb = true
+  run 1 scan
+  levelHigh = true
+  run 1 scan
+  expect mixer
+  stopOk = false
+  run 1 scan
+  expect not mixer and stateNumber = 0
+
+fuzz "never fills and drains together, never runs on stop" 10000 scans
+  always not (fillValve and drainValve)
+  always stopOk or not (fillValve or mixer or drainValve)

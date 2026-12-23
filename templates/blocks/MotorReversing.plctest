@@ -1,0 +1,50 @@
+unit MotorReversing
+scan 100ms
+
+test "changes direction only after the delay"
+  stopOk = true
+  interlockOk = true
+  startForwardPb = true
+  run 1 scan
+  expect runForward
+  startForwardPb = false
+  startReversePb = true
+  run 1s
+  expect runForward and not runReverse
+  startReversePb = false
+  stopOk = false
+  run 1 scan
+  expect not runForward
+  stopOk = true
+  startReversePb = true
+  run 1500ms
+  expect not runReverse
+  run 1s
+  expect runReverse
+
+test "both buttons together: only one direction"
+  stopOk = true
+  interlockOk = true
+  startForwardPb = true
+  startReversePb = true
+  run 5s
+  expect runForward and not runReverse
+
+fuzz "never both directions" 10000 scans
+  always not (runForward and runReverse)
+
+test "reverse to forward waits too"
+  stopOk = true
+  interlockOk = true
+  startReversePb = true
+  run 1 scan
+  expect runReverse
+  startReversePb = false
+  stopOk = false
+  run 1 scan
+  stopOk = true
+  startForwardPb = true
+  run 1500ms
+  expect not runForward
+  run 1s
+  expect runForward

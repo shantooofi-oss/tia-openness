@@ -1,0 +1,17 @@
+﻿DATA_BLOCK "DemoData"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR
+      tankLevelConfig : "typeAnalogConfig";
+      tankLevelStatus : "typeAnalogStatus";
+      batchStartCmd : Bool;               // from the HMI
+      forwardCmd : Bool;
+      reverseCmd : Bool;
+      valveOpenCmd : Bool;
+   END_VAR
+BEGIN
+   tankLevelConfig.scaledHigh := 200.0;
+   tankLevelConfig.limitHighHigh := 190.0;
+   tankLevelConfig.limitHigh := 180.0;
+END_DATA_BLOCK

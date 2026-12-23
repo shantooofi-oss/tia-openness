@@ -1,0 +1,79 @@
+﻿{
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "MotorStarter"
+    VAR_INPUT
+        { S7_MLC := "VAR_1" }
+        startPb : Bool;
+        { S7_MLC := "VAR_2" }
+        stopOk : Bool;
+        { S7_MLC := "VAR_3" }
+        interlockOk : Bool;
+        { S7_MLC := "VAR_4" }
+        runFeedback : Bool;
+        { S7_MLC := "VAR_5" }
+        resetPb : Bool;
+        { S7_MLC := "VAR_6" }
+        feedbackTime : Time := T#3s;
+    END_VAR
+    VAR_OUTPUT
+        { S7_MLC := "VAR_7" }
+        runCmd : Bool;
+        { S7_MLC := "VAR_8" }
+        fault : Bool;
+    END_VAR
+    VAR
+        instFeedbackDelay : TON_TIME;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #startPb )
+            wire#w1
+            Contact( #stopOk )
+            Contact( #interlockOk )
+            I_Contact( #fault )
+            Coil( #runCmd )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #runCmd )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #runCmd )
+            I_Contact( #runFeedback )
+            { S7_Templates := "time_type := Time" }
+            #instFeedbackDelay.TON(
+                pt := #feedbackTime,
+                et =>
+            )
+            S_Coil( #fault )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #resetPb )
+            I_Contact( #runCmd )
+            R_Coil( #fault )
+        END_RUNG
+    END_NETWORK
+END_FUNCTION_BLOCK

@@ -1,0 +1,27 @@
+program
+scan 100ms
+
+test "the pump starts from the button and stops on a lost interlock"
+  "stopOk" = true
+  "interlockOk" = true
+  "pumpStartPb" = true
+  run 1 scan
+  expect "pumpRunCmd"
+  "pumpStartPb" = false
+  "pumpRunFeedback" = true
+  run 5s
+  expect "pumpRunCmd"
+  "interlockOk" = false
+  run 1 scan
+  expect not "pumpRunCmd"
+
+test "a high level gives the lamp"
+  "tankLevelRaw" = 27648
+  run 2s
+  expect not "alarmLamp"
+  run 2s
+  expect "alarmLamp"
+  expect abs("DemoData".tankLevelStatus.value - 200.0) < 0.1
+
+fuzz "the pump never runs without its interlocks" 3000 scans
+  always not "pumpRunCmd" or ("stopOk" and "interlockOk")

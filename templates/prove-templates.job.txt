@@ -1,0 +1,787 @@
+Every template and a demo program that calls them. Build it with:  SDBuild build prove-templates.job.txt
+@@@ hardware.txt
+Demo_Station | PLC_1 | OrderNumber:6ES7 512-1CK01-0AB0/V2.9 | 192.168.0.1
+@@@ PLC_1/tags.txt
+Inputs | pumpStartPb | Bool | %I0.0
+Inputs | stopOk | Bool | %I0.1
+Inputs | interlockOk | Bool | %I0.2
+Inputs | pumpRunFeedback | Bool | %I0.3
+Inputs | resetPb | Bool | %I0.4
+Inputs | tankLevelRaw | Int | %IW64
+Outputs | pumpRunCmd | Bool | %Q0.0
+Outputs | alarmLamp | Bool | %Q0.1
+@@@ PLC_1/01_typeAnalog.scl
+TYPE "typeAnalogConfig"
+VERSION : 0.1
+   STRUCT
+      rawLow : Int := 0;                  // raw value at scaledLow (-27648 for +/-10 V)
+      rawHigh : Int := 27648;             // raw value at scaledHigh
+      scaledLow : Real := 0.0;            // engineering units
+      scaledHigh : Real := 100.0;
+      limitHighHigh : Real := 95.0;
+      limitHigh : Real := 90.0;
+      limitLow : Real := 10.0;
+      limitLowLow : Real := 5.0;
+      deadband : Real := 1.0;             // how far back it must go before an alarm clears
+      delayTime : Time := T#2s;           // how long it must be past the limit
+   END_STRUCT;
+END_TYPE
+
+TYPE "typeAnalogStatus"
+VERSION : 0.1
+   STRUCT
+      value : Real;                       // scaled value
+      badSignal : Bool;                   // broken wire, short circuit or out of range
+      configError : Bool;                 // raw or scaled limits make no sense
+      highHigh : Bool;
+      high : Bool;
+      low : Bool;
+      lowLow : Bool;
+   END_STRUCT;
+END_TYPE
+@@@ PLC_1/AlarmLatch.s7dcl
+{
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "AlarmLatch"
+    VAR_INPUT
+        { S7_MLC := "VAR_1" }
+        condition : Bool;
+        ackPb : Bool;
+        { S7_MLC := "VAR_2" }
+        delayTime : Time := T#1s;
+    END_VAR
+    VAR_OUTPUT
+        { S7_MLC := "VAR_3" }
+        active : Bool;
+        { S7_MLC := "VAR_4" }
+        unacknowledged : Bool;
+        { S7_MLC := "VAR_5" }
+        lamp : Bool;
+    END_VAR
+    VAR
+        instOnDelay : TON_TIME;
+        statActiveEdge : Bool;
+        statAckEdge : Bool;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #condition )
+            { S7_Templates := "time_type := Time" }
+            #instOnDelay.TON(
+                pt := #delayTime,
+                et =>
+            )
+            Coil( #active )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #ackPb )
+            P_Trig( #statAckEdge )
+            R_Coil( #unacknowledged )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #active )
+            P_Trig( #statActiveEdge )
+            S_Coil( #unacknowledged )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW4_COMMENT";
+        S7_NetworkTitle := "NW4_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #active )
+            wire#w1
+            Coil( #lamp )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #unacknowledged )
+        END_RUNG wire#w1
+    END_NETWORK
+END_FUNCTION_BLOCK
+@@@ PLC_1/AlarmLatch.s7res
+MultiLingualTexts:
+  - id: BLOCK_TITLE
+    en-US: One alarm with delay, latch and acknowledge
+  - id: VAR_1
+    en-US: TRUE while the problem is there
+  - id: VAR_2
+    en-US: ignores short blips
+  - id: VAR_3
+    en-US: the problem is there now
+  - id: VAR_4
+    en-US: stays on until someone acknowledges it
+  - id: VAR_5
+    en-US: on while active or not acknowledged
+  - id: NW1_TITLE
+    en-US: Delay the condition
+  - id: NW1_COMMENT
+    en-US: The alarm comes in once the condition has been on for delayTime.
+  - id: NW2_TITLE
+    en-US: Acknowledge
+  - id: NW2_COMMENT
+    en-US: Works on the press, so a stuck button cannot hide the next alarm.
+  - id: NW3_TITLE
+    en-US: Latch a new alarm
+  - id: NW3_COMMENT
+    en-US: After the acknowledge network, so a new alarm wins over a press in the same scan.
+  - id: NW4_TITLE
+    en-US: Lamp
+  - id: NW4_COMMENT
+    en-US: On while the alarm is active or waiting for an acknowledge.
+@@@ PLC_1/02_LimitAlarm.scl
+FUNCTION_BLOCK "LimitAlarm"
+TITLE = One limit with deadband and delay
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      enable : Bool;                      // FALSE clears the alarm
+      isHighLimit : Bool;                 // TRUE = alarm above the limit, FALSE = below
+      value : Real;
+      limitValue : Real;
+      deadband : Real;
+      delayTime : Time := T#2s;
+   END_VAR
+   VAR_OUTPUT
+      active : Bool;
+   END_VAR
+   VAR
+      statBeyond : Bool;                  // past the limit, deadband included
+      instDelay : TON_TIME;
+   END_VAR
+BEGIN
+   // Past the limit turns it on. It has to come back by the deadband to turn off.
+   IF NOT #enable THEN
+      #statBeyond := FALSE;
+   ELSIF #isHighLimit THEN
+      IF #value >= #limitValue THEN
+         #statBeyond := TRUE;
+      ELSIF #value < #limitValue - #deadband THEN
+         #statBeyond := FALSE;
+      END_IF;
+   ELSE
+      IF #value <= #limitValue THEN
+         #statBeyond := TRUE;
+      ELSIF #value > #limitValue + #deadband THEN
+         #statBeyond := FALSE;
+      END_IF;
+   END_IF;
+
+   // Short spikes don't count
+   #instDelay(IN := #statBeyond, PT := #delayTime);
+   #active := #instDelay.Q;
+END_FUNCTION_BLOCK
+@@@ PLC_1/03_ScaleLinear.scl
+FUNCTION "ScaleLinear" : Real
+TITLE = Raw analog value to engineering units
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      rawValue : Int;
+      rawLow : Int;
+      rawHigh : Int;
+      scaledLow : Real;
+      scaledHigh : Real;
+   END_VAR
+BEGIN
+   // Same raw limits would divide by 0, so return the low end instead
+   IF #rawHigh = #rawLow THEN
+      #ScaleLinear := #scaledLow;
+   ELSE
+      #ScaleLinear := #scaledLow + (INT_TO_REAL(#rawValue) - INT_TO_REAL(#rawLow)) * (#scaledHigh - #scaledLow)
+                      / (INT_TO_REAL(#rawHigh) - INT_TO_REAL(#rawLow));
+   END_IF;
+END_FUNCTION
+@@@ PLC_1/04_AnalogInput.scl
+FUNCTION_BLOCK "AnalogInput"
+TITLE = Analog input with scaling, signal check and 4 limits
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      rawValue : Int;                     // straight from the input card
+      enable : Bool := TRUE;
+   END_VAR
+   VAR_IN_OUT
+      config : "typeAnalogConfig";
+      status : "typeAnalogStatus";
+   END_VAR
+   VAR
+      instHighHigh : "LimitAlarm";
+      instHigh : "LimitAlarm";
+      instLow : "LimitAlarm";
+      instLowLow : "LimitAlarm";
+   END_VAR
+   VAR_TEMP
+      tempUnderrange : Int;
+      tempCheckLimits : Bool;
+   END_VAR
+   VAR CONSTANT
+      RAW_OVERRANGE : Int := 32511;       // above this the card reports overflow
+      RAW_UNDER_UNIPOLAR : Int := -4864;  // 0..10 V and 4..20 mA
+      RAW_UNDER_BIPOLAR : Int := -32512;  // +/-10 V
+   END_VAR
+BEGIN
+   // A range that starts below 0 is a +/-10 V input, so it has another underrange limit
+   IF #config.rawLow < 0 THEN
+      #tempUnderrange := #RAW_UNDER_BIPOLAR;
+   ELSE
+      #tempUnderrange := #RAW_UNDER_UNIPOLAR;
+   END_IF;
+   #status.badSignal := #enable AND (#rawValue > #RAW_OVERRANGE OR #rawValue < #tempUnderrange);
+   #status.configError := #config.rawHigh <= #config.rawLow OR #config.scaledHigh <= #config.scaledLow;
+
+   // Scale. A bad signal keeps the last good value.
+   IF NOT #status.badSignal AND NOT #status.configError THEN
+      #status.value := "ScaleLinear"(rawValue := #rawValue, rawLow := #config.rawLow, rawHigh := #config.rawHigh,
+                                     scaledLow := #config.scaledLow, scaledHigh := #config.scaledHigh);
+   END_IF;
+
+   // Limits only count on a good signal
+   #tempCheckLimits := #enable AND NOT #status.badSignal AND NOT #status.configError;
+   #instHighHigh(enable := #tempCheckLimits, isHighLimit := TRUE, value := #status.value, limitValue := #config.limitHighHigh,
+                 deadband := #config.deadband, delayTime := #config.delayTime, active => #status.highHigh);
+   #instHigh(enable := #tempCheckLimits, isHighLimit := TRUE, value := #status.value, limitValue := #config.limitHigh,
+             deadband := #config.deadband, delayTime := #config.delayTime, active => #status.high);
+   #instLow(enable := #tempCheckLimits, isHighLimit := FALSE, value := #status.value, limitValue := #config.limitLow,
+            deadband := #config.deadband, delayTime := #config.delayTime, active => #status.low);
+   #instLowLow(enable := #tempCheckLimits, isHighLimit := FALSE, value := #status.value, limitValue := #config.limitLowLow,
+               deadband := #config.deadband, delayTime := #config.delayTime, active => #status.lowLow);
+END_FUNCTION_BLOCK
+@@@ PLC_1/05_BatchSequence.scl
+FUNCTION_BLOCK "BatchSequence"
+TITLE = Fill, mix, drain. Copy this for any step sequence
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      startPb : Bool;
+      stopOk : Bool;                      // stop pushbutton wired NC, so TRUE means not pressed
+      resetPb : Bool;                     // leaves the fault state
+      levelHigh : Bool;
+      levelLow : Bool;                    // TRUE while there is still product
+      mixTime : Time := T#30s;
+   END_VAR
+   VAR_OUTPUT
+      fillValve : Bool;
+      mixer : Bool;
+      drainValve : Bool;
+      done : Bool;                        // on for one scan when a batch ends
+      stateNumber : Int;                  // for the HMI, 90 = fault
+   END_VAR
+   VAR
+      statState : Int;
+      statLastState : Int;
+      instStart : R_TRIG;
+      instMixTimer : TON_TIME;
+      instStepTimer : TON_TIME;
+   END_VAR
+   VAR CONSTANT
+      STATE_IDLE : Int := 0;
+      STATE_FILL : Int := 10;
+      STATE_MIX : Int := 20;
+      STATE_DRAIN : Int := 30;
+      STATE_FAULT : Int := 90;
+      STEP_TIMEOUT : Time := T#2m;        // longest time filling or draining may take
+   END_VAR
+BEGIN
+   #instStart(CLK := #startPb);
+   #done := FALSE;
+
+   // Step timers restart by themselves when the state changes
+   #instMixTimer(IN := #statState = #STATE_MIX, PT := #mixTime);
+   #instStepTimer(IN := (#statState = #STATE_FILL OR #statState = #STATE_DRAIN) AND #statState = #statLastState, PT := #STEP_TIMEOUT);
+   #statLastState := #statState;
+
+   CASE #statState OF
+      #STATE_IDLE:
+         IF #instStart.Q AND #stopOk THEN
+            #statState := #STATE_FILL;
+         END_IF;
+
+      #STATE_FILL:
+         IF #levelHigh THEN
+            #statState := #STATE_MIX;
+         ELSIF #instStepTimer.Q THEN
+            #statState := #STATE_FAULT;
+         END_IF;
+
+      #STATE_MIX:
+         IF #instMixTimer.Q THEN
+            #statState := #STATE_DRAIN;
+         END_IF;
+
+      #STATE_DRAIN:
+         IF NOT #levelLow THEN
+            #done := TRUE;
+            #statState := #STATE_IDLE;
+         ELSIF #instStepTimer.Q THEN
+            #statState := #STATE_FAULT;
+         END_IF;
+
+      #STATE_FAULT:
+         IF #resetPb THEN
+            #statState := #STATE_IDLE;
+         END_IF;
+
+      ELSE
+         // A number nobody defined: stop and show it
+         #statState := #STATE_FAULT;
+   END_CASE;
+
+   // Stop works from every running step
+   IF NOT #stopOk AND #statState <> #STATE_FAULT THEN
+      #statState := #STATE_IDLE;
+   END_IF;
+
+   // Outputs come from the state only, in one place
+   #fillValve := #statState = #STATE_FILL;
+   #mixer := #statState = #STATE_MIX;
+   #drainValve := #statState = #STATE_DRAIN;
+   #stateNumber := #statState;
+END_FUNCTION_BLOCK
+@@@ PLC_1/MotorReversing.s7dcl
+{
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "MotorReversing"
+    VAR_INPUT
+        startForwardPb : Bool;
+        startReversePb : Bool;
+        { S7_MLC := "VAR_1" }
+        stopOk : Bool;
+        { S7_MLC := "VAR_2" }
+        interlockOk : Bool;
+        { S7_MLC := "VAR_3" }
+        changeoverTime : Time := T#2s;
+    END_VAR
+    VAR_OUTPUT
+        runForward : Bool;
+        runReverse : Bool;
+    END_VAR
+    VAR
+        instForwardOffDelay : TOF_TIME;
+        instReverseOffDelay : TOF_TIME;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #startForwardPb )
+            wire#w1
+            Contact( #stopOk )
+            Contact( #interlockOk )
+            I_Contact( #runReverse )
+            I_Contact( #instReverseOffDelay.Q )
+            Coil( #runForward )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #runForward )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #startReversePb )
+            wire#w1
+            Contact( #stopOk )
+            Contact( #interlockOk )
+            I_Contact( #runForward )
+            I_Contact( #instForwardOffDelay.Q )
+            Coil( #runReverse )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #runReverse )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #runForward )
+            { S7_Templates := "time_type := Time" }
+            #instForwardOffDelay.TOF(
+                pt := #changeoverTime,
+                et =>
+            )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW4_COMMENT";
+        S7_NetworkTitle := "NW4_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #runReverse )
+            { S7_Templates := "time_type := Time" }
+            #instReverseOffDelay.TOF(
+                pt := #changeoverTime,
+                et =>
+            )
+        END_RUNG
+    END_NETWORK
+END_FUNCTION_BLOCK
+@@@ PLC_1/MotorReversing.s7res
+MultiLingualTexts:
+  - id: BLOCK_TITLE
+    en-US: Forward/reverse motor with interlock and changeover delay
+  - id: VAR_1
+    en-US: stop pushbutton wired NC, so TRUE means not pressed
+  - id: VAR_2
+    en-US: all interlocks healthy
+  - id: VAR_3
+    en-US: standstill time before the other direction may start
+  - id: NW1_TITLE
+    en-US: Forward
+  - id: NW1_COMMENT
+    en-US: Reverse and its changeover delay both block forward.
+  - id: NW2_TITLE
+    en-US: Reverse
+  - id: NW2_COMMENT
+    en-US: Forward and its changeover delay both block reverse.
+  - id: NW3_TITLE
+    en-US: Changeover delay after forward
+  - id: NW3_COMMENT
+    en-US: Stays on for changeoverTime after forward stops.
+  - id: NW4_TITLE
+    en-US: Changeover delay after reverse
+  - id: NW4_COMMENT
+    en-US: Stays on for changeoverTime after reverse stops.
+@@@ PLC_1/MotorStarter.s7dcl
+{
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "MotorStarter"
+    VAR_INPUT
+        { S7_MLC := "VAR_1" }
+        startPb : Bool;
+        { S7_MLC := "VAR_2" }
+        stopOk : Bool;
+        { S7_MLC := "VAR_3" }
+        interlockOk : Bool;
+        { S7_MLC := "VAR_4" }
+        runFeedback : Bool;
+        { S7_MLC := "VAR_5" }
+        resetPb : Bool;
+        { S7_MLC := "VAR_6" }
+        feedbackTime : Time := T#3s;
+    END_VAR
+    VAR_OUTPUT
+        { S7_MLC := "VAR_7" }
+        runCmd : Bool;
+        { S7_MLC := "VAR_8" }
+        fault : Bool;
+    END_VAR
+    VAR
+        instFeedbackDelay : TON_TIME;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #startPb )
+            wire#w1
+            Contact( #stopOk )
+            Contact( #interlockOk )
+            I_Contact( #fault )
+            Coil( #runCmd )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #runCmd )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #runCmd )
+            I_Contact( #runFeedback )
+            { S7_Templates := "time_type := Time" }
+            #instFeedbackDelay.TON(
+                pt := #feedbackTime,
+                et =>
+            )
+            S_Coil( #fault )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #resetPb )
+            I_Contact( #runCmd )
+            R_Coil( #fault )
+        END_RUNG
+    END_NETWORK
+END_FUNCTION_BLOCK
+@@@ PLC_1/MotorStarter.s7res
+MultiLingualTexts:
+  - id: BLOCK_TITLE
+    en-US: Motor starter with seal-in, interlock and feedback check
+  - id: VAR_1
+    en-US: start pushbutton (NO)
+  - id: VAR_2
+    en-US: stop pushbutton wired NC, so TRUE means not pressed
+  - id: VAR_3
+    en-US: all interlocks healthy
+  - id: VAR_4
+    en-US: contactor or drive says it is running
+  - id: VAR_5
+    en-US: clears the fault
+  - id: VAR_6
+    en-US: how long the feedback may take
+  - id: VAR_7
+    en-US: to the contactor or drive
+  - id: VAR_8
+    en-US: no feedback in time, latched until reset
+  - id: NW1_TITLE
+    en-US: Run command
+  - id: NW1_COMMENT
+    en-US: Start latches it. Stop, a lost interlock or a fault drops it, and it needs a new start.
+  - id: NW2_TITLE
+    en-US: Feedback check
+  - id: NW2_COMMENT
+    en-US: Running command without feedback for feedbackTime latches the fault.
+  - id: NW3_TITLE
+    en-US: Fault reset
+  - id: NW3_COMMENT
+    en-US: Only works while the motor is commanded off.
+@@@ PLC_1/06_PumpLeadLag.scl
+FUNCTION_BLOCK "PumpLeadLag"
+TITLE = Two pumps that take turns, second one helps when needed
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      runRequest : Bool;                  // at least one pump needed
+      helpRequest : Bool;                 // one pump isn't enough, e.g. high level
+      pump1Ready : Bool;                  // in auto, no fault
+      pump2Ready : Bool;
+      helpDelay : Time := T#5s;           // how long helpRequest must last
+   END_VAR
+   VAR_OUTPUT
+      pump1Run : Bool;
+      pump2Run : Bool;
+      noPumpReady : Bool;                 // pump needed but none can run
+   END_VAR
+   VAR
+      statPump1Leads : Bool := TRUE;      // which pump goes first this time
+      instRequestEnd : F_TRIG;
+      instHelpDelay : TON_TIME;
+   END_VAR
+   VAR_TEMP
+      tempBoth : Bool;
+   END_VAR
+BEGIN
+   // Swap the lead pump each time the request ends, so both wear the same
+   #instRequestEnd(CLK := #runRequest);
+   IF #instRequestEnd.Q THEN
+      #statPump1Leads := NOT #statPump1Leads;
+   END_IF;
+
+   #instHelpDelay(IN := #runRequest AND #helpRequest, PT := #helpDelay);
+   #tempBoth := #instHelpDelay.Q;
+
+   // A pump runs if it leads, if both are needed, or if the lead pump can't run
+   #pump1Run := #runRequest AND #pump1Ready AND (#statPump1Leads OR #tempBoth OR NOT #pump2Ready);
+   #pump2Run := #runRequest AND #pump2Ready AND (NOT #statPump1Leads OR #tempBoth OR NOT #pump1Ready);
+   #noPumpReady := #runRequest AND NOT #pump1Ready AND NOT #pump2Ready;
+END_FUNCTION_BLOCK
+@@@ PLC_1/07_ValveOnOff.scl
+FUNCTION_BLOCK "ValveOnOff"
+TITLE = On/off valve with two limit switches and travel time check
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      openRequest : Bool;                 // TRUE = open, FALSE = close
+      interlockOk : Bool;                 // lost interlock closes the valve
+      openFeedback : Bool;
+      closedFeedback : Bool;
+      resetPb : Bool;
+      travelTime : Time := T#10s;         // longest normal stroke
+   END_VAR
+   VAR_OUTPUT
+      openCmd : Bool;                     // to the solenoid. FALSE = spring closes it
+      isOpen : Bool;
+      isClosed : Bool;
+      fault : Bool;                       // latched until reset
+   END_VAR
+   VAR
+      instTravel : TON_TIME;
+      statFault : Bool;
+   END_VAR
+   VAR_TEMP
+      tempInPlace : Bool;
+      tempSwitchError : Bool;
+   END_VAR
+BEGIN
+   // Reset first, so a fault that is still there comes straight back
+   IF #resetPb THEN
+      #statFault := FALSE;
+   END_IF;
+
+   // Fails closed: request, interlock and no fault are all needed to open
+   #openCmd := #openRequest AND #interlockOk AND NOT #statFault;
+
+   // Both switches on together can't be real: broken switch or wiring
+   #tempSwitchError := #openFeedback AND #closedFeedback;
+   #isOpen := #openFeedback AND NOT #tempSwitchError;
+   #isClosed := #closedFeedback AND NOT #tempSwitchError;
+   #tempInPlace := (#openCmd AND #isOpen) OR (NOT #openCmd AND #isClosed);
+
+   // Not where it should be for longer than one stroke
+   #instTravel(IN := NOT #tempInPlace, PT := #travelTime);
+   IF #instTravel.Q THEN
+      #statFault := TRUE;
+   END_IF;
+   #fault := #statFault;
+END_FUNCTION_BLOCK
+@@@ PLC_1/08_DemoData.scl
+DATA_BLOCK "DemoData"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR
+      tankLevelConfig : "typeAnalogConfig";
+      tankLevelStatus : "typeAnalogStatus";
+      batchStartCmd : Bool;               // from the HMI
+      forwardCmd : Bool;
+      reverseCmd : Bool;
+      valveOpenCmd : Bool;
+   END_VAR
+BEGIN
+   tankLevelConfig.scaledHigh := 200.0;
+   tankLevelConfig.limitHighHigh := 190.0;
+   tankLevelConfig.limitHigh := 180.0;
+END_DATA_BLOCK
+@@@ PLC_1/InstAlarmLatch.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstAlarmLatch : AlarmLatch
+END_DATA_BLOCK
+@@@ PLC_1/InstAnalogInput.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstAnalogInput : AnalogInput
+END_DATA_BLOCK
+@@@ PLC_1/InstBatchSequence.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstBatchSequence : BatchSequence
+END_DATA_BLOCK
+@@@ PLC_1/InstMotorReversing.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstMotorReversing : MotorReversing
+END_DATA_BLOCK
+@@@ PLC_1/InstMotorStarter.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstMotorStarter : MotorStarter
+END_DATA_BLOCK
+@@@ PLC_1/InstPumpLeadLag.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstPumpLeadLag : PumpLeadLag
+END_DATA_BLOCK
+@@@ PLC_1/InstValveOnOff.s7dcl
+{
+    S7_Optimized := "TRUE";
+    S7_StandardRetain := "FALSE";
+    S7_Version := "0.1"
+}
+DATA_BLOCK InstValveOnOff : ValveOnOff
+END_DATA_BLOCK
+@@@ PLC_1/TemplateDemo.s7dcl
+{
+    S7_EditorMode := "SCL";
+    S7_Optimized := "TRUE";
+    S7_Version := "0.1"
+}
+ORGANIZATION_BLOCK "TemplateDemo"
+    { S7_Language := "SCL" }
+    NETWORK
+        // Calls every template once, so one compile proves them all
+        "InstAnalogInput"(rawValue := "tankLevelRaw", config := "DemoData".tankLevelConfig, status := "DemoData".tankLevelStatus);
+        "InstMotorStarter"(startPb := "pumpStartPb", stopOk := "stopOk", interlockOk := "interlockOk", runFeedback := "pumpRunFeedback",
+                           resetPb := "resetPb", runCmd => "pumpRunCmd");
+        "InstAlarmLatch"(condition := "DemoData".tankLevelStatus.highHigh, ackPb := "resetPb", lamp => "alarmLamp");
+        "InstMotorReversing"(startForwardPb := "DemoData".forwardCmd, startReversePb := "DemoData".reverseCmd, stopOk := "stopOk", interlockOk := "interlockOk");
+        "InstValveOnOff"(openRequest := "DemoData".valveOpenCmd, interlockOk := "interlockOk", openFeedback := FALSE, closedFeedback := TRUE, resetPb := "resetPb");
+        "InstPumpLeadLag"(runRequest := "DemoData".tankLevelStatus.high, helpRequest := "DemoData".tankLevelStatus.highHigh, pump1Ready := TRUE, pump2Ready := TRUE);
+        "InstBatchSequence"(startPb := "DemoData".batchStartCmd, stopOk := "stopOk", resetPb := "resetPb", levelHigh := "DemoData".tankLevelStatus.high,
+                            levelLow := "DemoData".tankLevelStatus.low);
+        // Commands from the HMI are used once, then cleared here
+        "DemoData".batchStartCmd := FALSE;
+        "DemoData".forwardCmd := FALSE;
+        "DemoData".reverseCmd := FALSE;
+    END_NETWORK
+END_ORGANIZATION_BLOCK

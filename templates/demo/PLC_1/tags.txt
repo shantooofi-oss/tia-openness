@@ -1,0 +1,8 @@
+Inputs | pumpStartPb | Bool | %I0.0
+Inputs | stopOk | Bool | %I0.1
+Inputs | interlockOk | Bool | %I0.2
+Inputs | pumpRunFeedback | Bool | %I0.3
+Inputs | resetPb | Bool | %I0.4
+Inputs | tankLevelRaw | Int | %IW64
+Outputs | pumpRunCmd | Bool | %Q0.0
+Outputs | alarmLamp | Bool | %Q0.1

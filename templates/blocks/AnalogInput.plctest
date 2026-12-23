@@ -1,0 +1,38 @@
+unit AnalogInput
+scan 100ms
+
+test "scales and alarms"
+  rawValue = 13824
+  run 1 scan
+  expect abs(status.value - 50.0) < 0.01
+  expect not status.badSignal and not status.configError
+  rawValue = 27000
+  run 1s
+  expect not status.highHigh
+  run 2s
+  expect status.high and status.highHigh and not status.low
+
+test "a broken wire is a bad signal, not a low alarm"
+  rawValue = 13824
+  run 1 scan
+  rawValue = -32768
+  run 5s
+  expect status.badSignal
+  expect not status.low and not status.lowLow
+  expect abs(status.value - 50.0) < 0.01
+
+test "-5 V on a +/-10 V input is a good signal"
+  config.rawLow = -27648
+  config.scaledLow = -100.0
+  rawValue = -13824
+  run 1 scan
+  expect not status.badSignal
+  expect abs(status.value + 50.0) < 0.01
+
+test "wrong settings are reported"
+  config.rawHigh = 0
+  run 1 scan
+  expect status.configError
+
+fuzz "no limit alarm on a bad signal" 5000 scans
+  always not status.badSignal or not (status.high or status.low or status.highHigh or status.lowLow)

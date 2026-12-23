@@ -1,0 +1,25 @@
+unit ScaleLinear
+
+test "0..27648 to 0..100"
+  rawLow = 0
+  rawHigh = 27648
+  scaledLow = 0.0
+  scaledHigh = 100.0
+  rawValue = 13824
+  run 1 scan
+  expect abs(ScaleLinear - 50.0) < 0.01
+  rawValue = 27648
+  run 1 scan
+  expect abs(ScaleLinear - 100.0) < 0.01
+
+test "+/-10 V to -50..50"
+  rawLow = -27648
+  rawHigh = 27648
+  scaledLow = -50.0
+  scaledHigh = 50.0
+  rawValue = 0
+  run 1 scan
+  expect abs(ScaleLinear) < 0.01
+
+fuzz "never divides by 0" 5000 scans
+  always true

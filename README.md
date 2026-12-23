@@ -1,0 +1,102 @@
+# TIA Openness
+
+Gives any AI (Claude, Grok, ChatGPT...) what it needs to work on Siemens TIA Portal V21 programs, **by your own company's programming guidelines**. Tell your AI what you want:
+
+| Mode | You get | Say |
+|---|---|---|
+| **Review** | A report: faults, breaks of your guidelines, exactly what to change | "Review this project" |
+| **Explain** | What a program does, how the sequence runs, why an output won't come on, what changed | "Explain this project", "Why won't the pump start?" |
+| **Write** | New or changed PLC code in ladder or SCL, checked and tested before it goes into TIA | "Write a block that...", "Fix finding M2" |
+
+## Start
+
+**1. Connect your AI to this repo**
+
+| AI | How |
+|---|---|
+| Claude | In a Project: add this repo from GitHub to the project knowledge. Sync it after updates |
+| Grok | Connect GitHub and point it at this repo |
+| Any other | Upload `AGENTS.md`, the `skills` folder and `tools/tiaplc/tiaplc.pyz` |
+
+**2. Post your company's programming guidelines to your AI** (once). In the project's files, or as an upload in the chat. PDF or Word is fine. They're **not** in this repo and never go in it, your AI works from what you gave it. If it can't find any, it asks. More: [docs/guidelines.md](docs/guidelines.md).
+
+**3. Export your project** (for Review, Explain, and changes to an existing program). Build `tools/TiaExport` once, compile the PLC in TIA, run `TiaExport.exe`. It only reads. You get one zip.
+
+**4. Paste one of these**, with the zip:
+
+```
+Read AGENTS.md in the TIA Openness repo and REVIEW this project.
+What the machine does:
+Main sequence:
+Safety-related parts:
+What I'm worried about:
+```
+
+```
+Read AGENTS.md in the TIA Openness repo and EXPLAIN this project.
+It's for: engineer / technician / operator
+What I want to understand:
+```
+
+```
+Read AGENTS.md in the TIA Openness repo and WRITE this:
+What it should do:
+What stops it:
+Signals (name, address, NO/NC):
+New project, or into the one I have open:
+```
+
+The AI asks for the rest, including whether you want ladder or SCL.
+
+**5. Code from Write mode** comes as one job file. In `tools\SDBuild`:
+
+```
+dotnet run -- add MyJob.txt --dry        shows what would happen
+dotnet run -- add MyJob.txt              adds it to the open project, never saves
+```
+
+Check it in TIA, then Ctrl+S. To undo, close without saving. Want something changed? Tell the AI, or change it in TIA and send a new export.
+
+## What's in here
+
+```
+AGENTS.md                    what every AI reads first
+skills/
+  program-review/        Review mode
+  program-explain/       Explain mode
+  program-write/         Write mode, ladder and SCL syntax
+  company-guidelines/            how the AI uses the guidelines you post to it
+  openness-ref/          proven TIA Openness calls and fixes
+tools/
+  TiaExport/                 read-only export of the open project (C#)
+  SDBuild/                   builds projects, adds blocks, makes HMI screens (C#, changes projects)
+  tiaplc/                    analyzer and PLC simulator (Python)
+  mock-tia/                  pretend TIA for testing the tools
+templates/                   ready blocks with tests
+examples/                    what the output looks like
+docs/                        your guidelines, list of checks, how to write tests, sources
+```
+
+## What's proven
+
+| Part | State |
+|---|---|
+| TiaExport 0.2.0 | Ran in TIA V21 on two test projects |
+| TiaExport 0.3 | CPU settings, module channels and HMI bindings ran in TIA V21 (2026-12-23). Software units, screen groups and HMI alarms are only tested against the mock |
+| SDBuild `build`, `export`, `hmi` | Ran in TIA V21. The newest `build` made the template project on 2026-12-23 |
+| SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. Not tried yet: blocks in folders, data types, more than one PLC. Use `--dry` first |
+| tiaplc | Tested on a real export, real TIA ladder and FBD files, and a planted bug for every check |
+| Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |
+| Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). Not run on a machine |
+
+## Rules for this repo
+
+- **It's public. No customer or company data, ever:** no project files, exports, names, IP addresses, passwords, site details or company guidelines.
+- **Only proven content** goes into `openness-ref`. Mark everything else.
+- **Changes go through a pull request.** The tests have to pass.
+
+## Disclaimer
+
+Not a Siemens product, and not connected to Siemens. TIA Portal and SIMATIC are Siemens' trademarks.
+
+This is only here to save time. It doesn't replace an engineer. Check and test everything yourself before using it. The authors and the companies they work for are not responsible for errors, damage or losses that come from using it. Full text: [DISCLAIMER.md](DISCLAIMER.md).

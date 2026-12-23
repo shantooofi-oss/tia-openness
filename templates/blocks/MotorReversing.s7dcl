@@ -1,0 +1,95 @@
+﻿{
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "MotorReversing"
+    VAR_INPUT
+        startForwardPb : Bool;
+        startReversePb : Bool;
+        { S7_MLC := "VAR_1" }
+        stopOk : Bool;
+        { S7_MLC := "VAR_2" }
+        interlockOk : Bool;
+        { S7_MLC := "VAR_3" }
+        changeoverTime : Time := T#2s;
+    END_VAR
+    VAR_OUTPUT
+        runForward : Bool;
+        runReverse : Bool;
+    END_VAR
+    VAR
+        instForwardOffDelay : TOF_TIME;
+        instReverseOffDelay : TOF_TIME;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #startForwardPb )
+            wire#w1
+            Contact( #stopOk )
+            Contact( #interlockOk )
+            I_Contact( #runReverse )
+            I_Contact( #instReverseOffDelay.Q )
+            Coil( #runForward )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #runForward )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #startReversePb )
+            wire#w1
+            Contact( #stopOk )
+            Contact( #interlockOk )
+            I_Contact( #runForward )
+            I_Contact( #instForwardOffDelay.Q )
+            Coil( #runReverse )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #runReverse )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #runForward )
+            { S7_Templates := "time_type := Time" }
+            #instForwardOffDelay.TOF(
+                pt := #changeoverTime,
+                et =>
+            )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW4_COMMENT";
+        S7_NetworkTitle := "NW4_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #runReverse )
+            { S7_Templates := "time_type := Time" }
+            #instReverseOffDelay.TOF(
+                pt := #changeoverTime,
+                et =>
+            )
+        END_RUNG
+    END_NETWORK
+END_FUNCTION_BLOCK

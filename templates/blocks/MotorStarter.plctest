@@ -1,0 +1,48 @@
+unit MotorStarter
+scan 100ms
+
+test "start seals in, stop drops it"
+  stopOk = true
+  interlockOk = true
+  startPb = true
+  run 1 scan
+  expect runCmd
+  startPb = false
+  runFeedback = true
+  run 5s
+  expect runCmd and not fault
+  stopOk = false
+  run 1 scan
+  expect not runCmd
+
+test "a lost interlock drops it and it doesn't restart by itself"
+  stopOk = true
+  interlockOk = true
+  startPb = true
+  run 1 scan
+  startPb = false
+  runFeedback = true
+  interlockOk = false
+  run 1 scan
+  expect not runCmd
+  interlockOk = true
+  run 1s
+  expect not runCmd
+
+test "no feedback gives a fault after the time, not before"
+  stopOk = true
+  interlockOk = true
+  startPb = true
+  run 1 scan
+  startPb = false
+  run 2800ms
+  expect runCmd and not fault
+  run 500ms
+  expect fault
+  expect not runCmd
+  resetPb = true
+  run 1 scan
+  expect not fault
+
+fuzz "never runs with stop pressed or interlock lost" 5000 scans
+  always not runCmd or (stopOk and interlockOk)

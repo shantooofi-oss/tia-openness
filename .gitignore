@@ -1,0 +1,16 @@
+bin/
+obj/
+*.user
+.vs/
+__pycache__/
+*.pyc
+
+# Never commit project files. This repo is public.
+*.zip
+*.ap2*
+*.zap2*
+*.al2*
+*.zal2*
+
+# Every company's own guidelines stay private.
+my-guidelines.md

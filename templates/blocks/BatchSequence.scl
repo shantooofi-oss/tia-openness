@@ -1,0 +1,90 @@
+﻿FUNCTION_BLOCK "BatchSequence"
+TITLE = Fill, mix, drain. Copy this for any step sequence
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      startPb : Bool;
+      stopOk : Bool;                      // stop pushbutton wired NC, so TRUE means not pressed
+      resetPb : Bool;                     // leaves the fault state
+      levelHigh : Bool;
+      levelLow : Bool;                    // TRUE while there is still product
+      mixTime : Time := T#30s;
+   END_VAR
+   VAR_OUTPUT
+      fillValve : Bool;
+      mixer : Bool;
+      drainValve : Bool;
+      done : Bool;                        // on for one scan when a batch ends
+      stateNumber : Int;                  // for the HMI, 90 = fault
+   END_VAR
+   VAR
+      statState : Int;
+      statLastState : Int;
+      instStart : R_TRIG;
+      instMixTimer : TON_TIME;
+      instStepTimer : TON_TIME;
+   END_VAR
+   VAR CONSTANT
+      STATE_IDLE : Int := 0;
+      STATE_FILL : Int := 10;
+      STATE_MIX : Int := 20;
+      STATE_DRAIN : Int := 30;
+      STATE_FAULT : Int := 90;
+      STEP_TIMEOUT : Time := T#2m;        // longest time filling or draining may take
+   END_VAR
+BEGIN
+   #instStart(CLK := #startPb);
+   #done := FALSE;
+
+   // Step timers restart by themselves when the state changes
+   #instMixTimer(IN := #statState = #STATE_MIX, PT := #mixTime);
+   #instStepTimer(IN := (#statState = #STATE_FILL OR #statState = #STATE_DRAIN) AND #statState = #statLastState, PT := #STEP_TIMEOUT);
+   #statLastState := #statState;
+
+   CASE #statState OF
+      #STATE_IDLE:
+         IF #instStart.Q AND #stopOk THEN
+            #statState := #STATE_FILL;
+         END_IF;
+
+      #STATE_FILL:
+         IF #levelHigh THEN
+            #statState := #STATE_MIX;
+         ELSIF #instStepTimer.Q THEN
+            #statState := #STATE_FAULT;
+         END_IF;
+
+      #STATE_MIX:
+         IF #instMixTimer.Q THEN
+            #statState := #STATE_DRAIN;
+         END_IF;
+
+      #STATE_DRAIN:
+         IF NOT #levelLow THEN
+            #done := TRUE;
+            #statState := #STATE_IDLE;
+         ELSIF #instStepTimer.Q THEN
+            #statState := #STATE_FAULT;
+         END_IF;
+
+      #STATE_FAULT:
+         IF #resetPb THEN
+            #statState := #STATE_IDLE;
+         END_IF;
+
+      ELSE
+         // A number nobody defined: stop and show it
+         #statState := #STATE_FAULT;
+   END_CASE;
+
+   // Stop works from every running step
+   IF NOT #stopOk AND #statState <> #STATE_FAULT THEN
+      #statState := #STATE_IDLE;
+   END_IF;
+
+   // Outputs come from the state only, in one place
+   #fillValve := #statState = #STATE_FILL;
+   #mixer := #statState = #STATE_MIX;
+   #drainValve := #statState = #STATE_DRAIN;
+   #stateNumber := #statState;
+END_FUNCTION_BLOCK

@@ -1,0 +1,38 @@
+unit PumpLeadLag
+scan 100ms
+
+test "pumps take turns"
+  pump1Ready = true
+  pump2Ready = true
+  runRequest = true
+  run 1s
+  expect pump1Run and not pump2Run
+  runRequest = false
+  run 1s
+  expect not pump1Run and not pump2Run
+  runRequest = true
+  run 1s
+  expect pump2Run and not pump1Run
+
+test "the other pump takes over"
+  pump1Ready = true
+  pump2Ready = true
+  runRequest = true
+  run 1s
+  pump1Ready = false
+  run 1 scan
+  expect pump2Run and not pump1Run
+
+test "help comes after the delay"
+  pump1Ready = true
+  pump2Ready = true
+  runRequest = true
+  helpRequest = true
+  run 4s
+  expect pump1Run and not pump2Run
+  run 2s
+  expect pump1Run and pump2Run
+
+fuzz "a pump always runs when one is needed and ready" 5000 scans
+  always not runRequest or noPumpReady or pump1Run or pump2Run
+  always (pump1Ready or not pump1Run) and (pump2Ready or not pump2Run)

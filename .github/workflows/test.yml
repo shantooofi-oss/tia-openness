@@ -1,0 +1,26 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analyzer and simulator
+        run: python3 -m unittest discover -s tests
+        working-directory: tools/tiaplc
+      - name: Templates follow the rules and pass their tests
+        run: |
+          python3 tools/tiaplc/tiaplc.pyz check templates/prove-templates.job.txt -g docs/siemens-starter.md
+          python3 tools/tiaplc/tiaplc.pyz test templates/prove-templates.job.txt templates
+      - name: Generated files are up to date
+        run: python3 tools/tiaplc/build.py --check
+      - name: Export and build tools against the mock TIA
+        run: |
+          sudo apt-get update && sudo apt-get install -y mono-devel dotnet-sdk-8.0
+          python3 tools/mock-tia/test_tools.py
+      - name: No project files or zips in the repo
+        run: |
+          if git ls-files | grep -iE '\.(zip|zap[0-9]+|zal[0-9]+|ap[0-9]+|al[0-9]+)$'; then echo "Project files don't belong in this public repo"; exit 1; fi
+          if git ls-files | grep -i 'my-guidelines'; then echo "Company guidelines don't belong in this public repo"; exit 1; fi

@@ -1,0 +1,271 @@
+// A pretend TIA Portal: just enough of the Openness API, with one project in memory, to build and run
+// TiaExport and SDBuild on a machine without TIA. It proves the tools' own logic (what gets added, replaced,
+// backed up, refused). It does NOT prove that the real TIA accepts a call. Only a run in TIA does that.
+//
+// Set MOCK_TIA to choose the situation: "" normal, "two" two projects open, "none" no project open,
+// "nobackup" exports fail, "failsafe" MotorControl is a fail-safe block.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Siemens.Engineering
+{
+    using HW; using SW;
+    public interface IEngineeringObject { object GetAttribute(string n); IList<EngineeringAttributeInfo> GetAttributeInfos(); }
+    public class EngineeringAttributeInfo { public string Name { get; set; } }
+    public enum TiaPortalMode { WithUserInterface, WithoutUserInterface }
+    public class Obj : IEngineeringObject
+    {
+        public Dictionary<string, object> A = new Dictionary<string, object>();
+        public IEngineeringObject Parent { get; set; }
+        public object GetAttribute(string n) => A.TryGetValue(n, out var v) ? v : throw new Exception("no attribute " + n);
+        public void SetAttribute(string n, object v) => A[n] = v;
+        public IList<EngineeringAttributeInfo> GetAttributeInfos() => A.Keys.Select(k => new EngineeringAttributeInfo { Name = k }).ToList();
+        public Dictionary<Type, object> Services = new Dictionary<Type, object>();
+        public T GetService<T>() where T : class => Services.TryGetValue(typeof(T), out var s) ? (T)s : null;
+    }
+    public class Comp<T> : IEnumerable<T> where T : class
+    {
+        public List<T> L = new List<T>();
+        public IEnumerator<T> GetEnumerator() => L.ToList().GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public T Find(string n) => L.FirstOrDefault(x => (string)x.GetType().GetProperty("Name").GetValue(x) == n);
+        public int Count => L.Count;
+    }
+    public class TiaPortalProcess
+    {
+        internal Project P;
+        public FileInfo ProjectPath => P?.Path;
+        public TiaPortal Attach() => new TiaPortal(P);
+    }
+    public class ProjectComposition : Comp<Project>
+    {
+        public Project Create(DirectoryInfo d, string n) { var p = new Project { Name = n, Path = new FileInfo(System.IO.Path.Combine(d.FullName, n + ".ap21")) }; L.Add(p); return p; }
+    }
+    public class TiaPortal : IDisposable
+    {
+        public TiaPortal(TiaPortalMode m) { }
+        internal TiaPortal(Project p) { if (p != null) Projects.L.Add(p); }
+        public ProjectComposition Projects { get; } = new ProjectComposition();
+        public object HardwareCatalog => null;
+        public static IList<TiaPortalProcess> GetProcesses()
+        {
+            var s = Environment.GetEnvironmentVariable("MOCK_TIA") ?? "";
+            if (s == "none") return new List<TiaPortalProcess> { new TiaPortalProcess() };
+            var l = new List<TiaPortalProcess> { new TiaPortalProcess { P = Mock.Project } };
+            if (s == "two") l.Add(new TiaPortalProcess { P = new Project { Name = "Other", Path = new FileInfo("/tmp/Other.ap21") } });
+            return l;
+        }
+        public void Dispose() { }
+    }
+    public class Project : Obj
+    {
+        public string Name { get; set; }
+        public FileInfo Path { get; set; }
+        public DeviceComposition Devices { get; } = new DeviceComposition();
+        public Comp<DeviceUserGroup> DeviceGroups { get; } = new Comp<DeviceUserGroup>();
+        public DeviceUserGroup UngroupedDevicesGroup { get; } = new DeviceUserGroup();
+        public void Save() => Console.WriteLine("[mock] SAVED");
+        public void Close() { }
+    }
+    // The project every test starts with
+    static class Mock
+    {
+        public static readonly string Mode = Environment.GetEnvironmentVariable("MOCK_TIA") ?? "";
+        public static readonly Project Project = Make();
+        static Project Make()
+        {
+            var p = new Project { Name = "Demo", Path = new FileInfo("/tmp/Demo.ap21") };
+            var plc = new PlcSoftware { Name = "PLC_1" };
+            var folder = new SW.Blocks.PlcBlockUserGroup { Name = "Motors" };
+            plc.BlockGroup.Groups.L.Add(folder);
+            folder.Blocks.L.Add(new SW.Blocks.FB { Name = "MotorControl", Number = 5, Parent = folder, ProgrammingLanguage = Mode == "failsafe" ? SW.Blocks.ProgrammingLanguage.F_LAD : SW.Blocks.ProgrammingLanguage.LAD, Text = "FUNCTION_BLOCK \"MotorControl\"\nBEGIN\n// OLD\nEND_FUNCTION_BLOCK\n" });
+            plc.BlockGroup.Blocks.L.Add(new SW.Blocks.OB { Name = "Main", Number = 1, Parent = plc.BlockGroup, Text = "ORGANIZATION_BLOCK \"Main\"\nBEGIN\nEND_ORGANIZATION_BLOCK\n" });
+            plc.TypeGroup.Types.L.Add(new SW.Types.PlcType { Name = "typeOld", Parent = plc.TypeGroup, Text = "TYPE \"typeOld\" : STRUCT a : Bool; END_STRUCT; END_TYPE\n" });
+            plc.TagTableGroup.TagTables.Create("Default tag table").Tags.Create("startPb", "Bool", "%I0.0");
+            var unit = new SW.Units.PlcUnit { Name = "Line" };
+            unit.BlockGroup.Blocks.L.Add(new SW.Blocks.FC { Name = "UnitBlock", Number = 9, Parent = unit.BlockGroup, Text = "FUNCTION \"UnitBlock\" : Void\nBEGIN\nEND_FUNCTION\n" });
+            plc.Services[typeof(SW.Units.PlcUnitProvider)] = new SW.Units.PlcUnitProvider(unit);
+            var cpu = new DeviceItem { Name = "PLC_1", TypeIdentifier = "OrderNumber:6ES7 512-1CK01-0AB0/V2.9", PositionNumber = 1 };
+            cpu.A["CpuWebserverActive"] = true; cpu.A["PutGetAllowed"] = false; cpu.A["ProtectionPassword"] = "hunter2";
+            cpu.Services[typeof(HW.Features.SoftwareContainer)] = new HW.Features.SoftwareContainer { Software = plc };
+            cpu.Services[typeof(HW.Features.PlcAccessLevelProvider)] = new HW.Features.PlcAccessLevelProvider();
+            var ai = new DeviceItem { Name = "AI 2xU_1", TypeIdentifier = "OrderNumber:6ES7 134-6FB00-0BA1/V1.0", PositionNumber = 2 };
+            var ch = new Channel { Number = 0, Type = ChannelType.Analog, IoType = ChannelIoType.Input }; ch.A["OperatingRange"] = 11; ch.A["OperatingType"] = 1;
+            ai.Channels.L.Add(ch);
+            var d = new Device { Name = "Station_1" }; d.DeviceItems.L.Add(cpu); d.DeviceItems.L.Add(ai);
+            p.Devices.L.Add(d);
+            var hd = new Device { Name = "HMI_1" }; var hi = new DeviceItem { Name = "HMI_1", TypeIdentifier = "OrderNumber:6AV2 128-3KB06-0AXx" };
+            hi.Services[typeof(HW.Features.SoftwareContainer)] = new HW.Features.SoftwareContainer { Software = new HmiUnified.HmiSoftware() };
+            hd.DeviceItems.L.Add(hi); p.Devices.L.Add(hd);
+            return p;
+        }
+    }
+}
+namespace Siemens.Engineering.HmiUnified
+{
+    public class HmiSoftware : SW.Software
+    {
+        public new string Name => "HMI_RT_1";
+        public List<Thing> Connections { get; } = new List<Thing> { new Thing("HMI_Connection_1") };
+        public List<Thing> Tags { get; } = new List<Thing> { new Thing("Start") };
+        public List<Screen> Screens { get; } = new List<Screen> { new Screen("Main") };
+        public List<Group> ScreenGroups { get; } = new List<Group> { new Group() };
+        public List<Thing> DiscreteAlarms { get; } = new List<Thing> { new Thing("Alarm_1") };
+    }
+    public class Thing { public Thing(string n) { Name = n; } public string Name { get; } }
+    public class Screen : Thing { public Screen(string n) : base(n) { } public List<Thing> ScreenItems { get; } = new List<Thing> { new Thing("Btn") }; public int Width => 1280; }
+    public class Group { public List<Screen> Screens { get; } = new List<Screen> { new Screen("InGroup") }; public List<Group> Groups { get; } = new List<Group>(); }
+}
+namespace Siemens.Engineering.Compiler
+{
+    public enum CompilerResultState { Success, Information, Warning, Error }
+    public class CompilerResultMessage { public CompilerResultState State { get; set; } public string Path { get; set; } public string Description { get; set; } public CompilerResultMessageComposition Messages { get; } = new CompilerResultMessageComposition(); }
+    public class CompilerResultMessageComposition : Comp<CompilerResultMessage> { }
+    public class CompilerResult { public CompilerResultState State => CompilerResultState.Success; public int ErrorCount => 0; public int WarningCount => 0; public CompilerResultMessageComposition Messages { get; } = new CompilerResultMessageComposition(); }
+    public interface ICompilable { CompilerResult Compile(); }
+    public class Compiler : ICompilable { public CompilerResult Compile() => new CompilerResult(); }
+}
+namespace Siemens.Engineering.HW
+{
+    public enum ChannelType { Analog, Digital }
+    public enum ChannelIoType { Input, Output }
+    public class Channel : Obj { public int Number { get; set; } public ChannelType Type { get; set; } public ChannelIoType IoType { get; set; } }
+    public class Device : Obj { public string Name { get; set; } public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition(); }
+    public class DeviceComposition : Comp<Device>
+    {
+        public Device CreateWithItem(string t, string item, string dev)
+        {
+            var d = new Device { Name = dev }; var di = new DeviceItem { Name = item, TypeIdentifier = t }; d.DeviceItems.L.Add(di); L.Add(d);
+            di.Services[typeof(Features.SoftwareContainer)] = new Features.SoftwareContainer { Software = new SW.PlcSoftware { Name = item } };
+            return d;
+        }
+    }
+    public class DeviceItem : Obj { public string Name { get; set; } public string TypeIdentifier { get; set; } public int PositionNumber { get; set; } public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition(); public Comp<Channel> Channels { get; } = new Comp<Channel>(); }
+    public class DeviceItemComposition : Comp<DeviceItem> { }
+    public class DeviceUserGroup : Obj { public DeviceComposition Devices { get; } = new DeviceComposition(); public Comp<DeviceUserGroup> Groups { get; } = new Comp<DeviceUserGroup>(); }
+    public class Subnet { }
+    public class Node : Obj { public Subnet CreateAndConnectToSubnet(string n) => new Subnet(); public void ConnectToSubnet(Subnet s) { } }
+}
+namespace Siemens.Engineering.HW.Features
+{
+    public class SoftwareContainer { public SW.Software Software { get; set; } }
+    public class NetworkInterface { public Comp<Node> Nodes { get; } = new Comp<Node>(); }
+    public class PlcAccessLevelProvider { public string PlcProtectionAccessLevel => throw new NullReferenceException(); }
+}
+namespace Siemens.Engineering.SW
+{
+    using Blocks; using Types; using Tags;
+    public class Software : Obj { public string Name { get; set; } }
+    public class PlcSoftware : Software
+    {
+        public PlcSoftware() { Services[typeof(Compiler.ICompilable)] = new Compiler.Compiler(); ExternalSourceGroup = new ExternalSources.PlcExternalSourceSystemGroup(this); }
+        public PlcBlockSystemGroup BlockGroup { get; } = new PlcBlockSystemGroup();
+        public PlcTypeSystemGroup TypeGroup { get; } = new PlcTypeSystemGroup();
+        public PlcTagTableSystemGroup TagTableGroup { get; } = new PlcTagTableSystemGroup();
+        public ExternalSources.PlcExternalSourceSystemGroup ExternalSourceGroup { get; }
+    }
+    public enum ImportDocumentOptions { None, Override }
+    public class DocumentResult { public string State { get; set; } public List<object> Messages { get; } = new List<object>(); }
+    static class Io
+    {
+        public static readonly Regex Head = new Regex(@"^[ \t\uFEFF]*(TYPE|FUNCTION_BLOCK|FUNCTION|DATA_BLOCK|ORGANIZATION_BLOCK)\b\s*(?:\{[^}]*\}\s*)*(?:""([^""]+)""|(\w+))", RegexOptions.Multiline);
+        public static void Export(DirectoryInfo d, string file, string name, string text)
+        {
+            if (Environment.GetEnvironmentVariable("MOCK_TIA") == "nobackup") throw new Exception("block is inconsistent");
+            File.WriteAllText(System.IO.Path.Combine(d.FullName, file + ".s7dcl"), text);
+        }
+    }
+}
+namespace Siemens.Engineering.SW.Blocks
+{
+    public enum ProgrammingLanguage { LAD, FBD, SCL, DB, F_LAD, F_FBD }
+    public abstract class PlcBlock : Obj
+    {
+        public string Name { get; set; } public int Number { get; set; } public ProgrammingLanguage ProgrammingLanguage { get; set; } public string Text = "";
+        public void ExportAsDocuments(DirectoryInfo d, string f) => Io.Export(d, f, Name, Text);
+        public static PlcBlock New(string kw) => kw == "FUNCTION" ? new FC() : kw == "FUNCTION_BLOCK" ? new FB() : kw == "DATA_BLOCK" ? (PlcBlock)new GlobalDB() : new OB();
+    }
+    public class FB : PlcBlock { } public class FC : PlcBlock { } public class OB : PlcBlock { } public class GlobalDB : PlcBlock { }
+    public class PlcBlockComposition : Comp<PlcBlock>
+    {
+        internal PlcBlockGroup Home;
+        public DocumentResult ImportFromDocuments(DirectoryInfo d, string name, ImportDocumentOptions o)
+        {
+            var text = File.ReadAllText(System.IO.Path.Combine(d.FullName, name + ".s7dcl"));
+            var m = Io.Head.Match(text);
+            var n = m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value;
+            var b = Find(n);
+            var how = b == null ? "created" : "replaced";
+            if (b == null) { b = PlcBlock.New(m.Groups[1].Value); b.Name = n; b.Number = 100 + L.Count; b.Parent = Home; L.Add(b); }
+            b.Text = text;
+            Console.WriteLine($"[mock] {how} {n} in {(Home is PlcBlockUserGroup g ? g.Name : "root")}");
+            return new DocumentResult { State = "Success" };
+        }
+    }
+    public class PlcBlockGroup : Obj { public PlcBlockGroup() { Blocks = new PlcBlockComposition { Home = this }; } public PlcBlockComposition Blocks { get; } public Comp<PlcBlockUserGroup> Groups { get; } = new Comp<PlcBlockUserGroup>(); }
+    public class PlcBlockUserGroup : PlcBlockGroup { public string Name { get; set; } }
+    public class PlcBlockSystemGroup : PlcBlockGroup { }
+}
+namespace Siemens.Engineering.SW.Types
+{
+    public class PlcType : Obj { public string Name { get; set; } public string Text = ""; public void ExportAsDocuments(DirectoryInfo d, string f) => Io.Export(d, f, Name, Text); }
+    public class PlcTypeComposition : Comp<PlcType>
+    {
+        public DocumentResult ImportFromDocuments(DirectoryInfo d, string name, ImportDocumentOptions o)
+        {
+            var t = Find(name); if (t == null) L.Add(t = new PlcType { Name = name });
+            t.Text = File.ReadAllText(System.IO.Path.Combine(d.FullName, name + ".s7dcl"));
+            return new DocumentResult { State = "Success" };
+        }
+    }
+    public class PlcTypeGroup : Obj { public PlcTypeComposition Types { get; } = new PlcTypeComposition(); public Comp<PlcTypeUserGroup> Groups { get; } = new Comp<PlcTypeUserGroup>(); }
+    public class PlcTypeUserGroup : PlcTypeGroup { public string Name { get; set; } }
+    public class PlcTypeSystemGroup : PlcTypeGroup { }
+}
+namespace Siemens.Engineering.SW.Tags
+{
+    public class PlcTag { public string Name { get; set; } public string DataTypeName { get; set; } public string LogicalAddress { get; set; } }
+    public class PlcTagComposition : Comp<PlcTag> { public PlcTag Create(string n, string t, string a) { var x = new PlcTag { Name = n, DataTypeName = t, LogicalAddress = a }; L.Add(x); return x; } }
+    public class PlcTagTable { public string Name { get; set; } public PlcTagComposition Tags { get; } = new PlcTagComposition(); }
+    public class PlcTagTableComposition : Comp<PlcTagTable> { public PlcTagTable Create(string n) { var x = new PlcTagTable { Name = n }; L.Add(x); return x; } }
+    public class PlcTagTableGroup : Obj { public PlcTagTableComposition TagTables { get; } = new PlcTagTableComposition(); public Comp<PlcTagTableUserGroup> Groups { get; } = new Comp<PlcTagTableUserGroup>(); }
+    public class PlcTagTableUserGroup : PlcTagTableGroup { public string Name { get; set; } }
+    public class PlcTagTableSystemGroup : PlcTagTableGroup { }
+}
+namespace Siemens.Engineering.SW.ExternalSources
+{
+    public enum GenerateBlockOption { None, KeepOnError }
+    public class PlcExternalSource
+    {
+        internal PlcSoftware Plc; internal PlcExternalSourceComposition Home; internal string Text;
+        public string Name { get; set; }
+        public void Delete() => Home.L.Remove(this);
+        public void GenerateBlocksFromSource()
+        {
+            foreach (Match m in Io.Head.Matches(Text))
+            {
+                var n = m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value;
+                if (m.Groups[1].Value == "TYPE") { if (Plc.TypeGroup.Types.Find(n) == null) Plc.TypeGroup.Types.L.Add(new Types.PlcType { Name = n }); Console.WriteLine("[mock] type " + n); continue; }
+                var b = Plc.BlockGroup.Blocks.Find(n) ?? Plc.BlockGroup.Groups.SelectMany(g => g.Blocks).FirstOrDefault(x => x.Name == n);
+                if (b == null) { b = Blocks.PlcBlock.New(m.Groups[1].Value); b.Name = n; b.Parent = Plc.BlockGroup; Plc.BlockGroup.Blocks.L.Add(b); Console.WriteLine("[mock] created " + n); }
+                else Console.WriteLine("[mock] replaced " + n);
+            }
+        }
+    }
+    public class PlcExternalSourceComposition : Comp<PlcExternalSource>
+    {
+        internal PlcSoftware Plc;
+        public PlcExternalSource CreateFromFile(string n, string f) { var s = new PlcExternalSource { Name = n, Text = File.ReadAllText(f), Plc = Plc, Home = this }; L.Add(s); return s; }
+    }
+    public class PlcExternalSourceSystemGroup { public PlcExternalSourceSystemGroup(PlcSoftware p) { ExternalSources = new PlcExternalSourceComposition { Plc = p }; } public PlcExternalSourceComposition ExternalSources { get; } }
+}
+namespace Siemens.Engineering.SW.Units
+{
+    public class PlcUnit { public string Name { get; set; } public Blocks.PlcBlockSystemGroup BlockGroup { get; } = new Blocks.PlcBlockSystemGroup(); public Types.PlcTypeSystemGroup TypeGroup { get; } = new Types.PlcTypeSystemGroup(); }
+    public class PlcUnitGroup { public List<PlcUnit> Units { get; } = new List<PlcUnit>(); public List<PlcUnit> SafetyUnits { get; } = new List<PlcUnit>(); }
+    public class PlcUnitProvider { public PlcUnitProvider(PlcUnit u) { UnitGroup.Units.Add(u); } public PlcUnitGroup UnitGroup { get; } = new PlcUnitGroup(); }
+}

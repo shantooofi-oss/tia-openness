@@ -1,0 +1,39 @@
+﻿FUNCTION_BLOCK "PumpLeadLag"
+TITLE = Two pumps that take turns, second one helps when needed
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      runRequest : Bool;                  // at least one pump needed
+      helpRequest : Bool;                 // one pump isn't enough, e.g. high level
+      pump1Ready : Bool;                  // in auto, no fault
+      pump2Ready : Bool;
+      helpDelay : Time := T#5s;           // how long helpRequest must last
+   END_VAR
+   VAR_OUTPUT
+      pump1Run : Bool;
+      pump2Run : Bool;
+      noPumpReady : Bool;                 // pump needed but none can run
+   END_VAR
+   VAR
+      statPump1Leads : Bool := TRUE;      // which pump goes first this time
+      instRequestEnd : F_TRIG;
+      instHelpDelay : TON_TIME;
+   END_VAR
+   VAR_TEMP
+      tempBoth : Bool;
+   END_VAR
+BEGIN
+   // Swap the lead pump each time the request ends, so both wear the same
+   #instRequestEnd(CLK := #runRequest);
+   IF #instRequestEnd.Q THEN
+      #statPump1Leads := NOT #statPump1Leads;
+   END_IF;
+
+   #instHelpDelay(IN := #runRequest AND #helpRequest, PT := #helpDelay);
+   #tempBoth := #instHelpDelay.Q;
+
+   // A pump runs if it leads, if both are needed, or if the lead pump can't run
+   #pump1Run := #runRequest AND #pump1Ready AND (#statPump1Leads OR #tempBoth OR NOT #pump2Ready);
+   #pump2Run := #runRequest AND #pump2Ready AND (NOT #statPump1Leads OR #tempBoth OR NOT #pump1Ready);
+   #noPumpReady := #runRequest AND NOT #pump1Ready AND NOT #pump2Ready;
+END_FUNCTION_BLOCK

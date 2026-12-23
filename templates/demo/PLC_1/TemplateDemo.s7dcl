@@ -1,0 +1,24 @@
+﻿{
+    S7_EditorMode := "SCL";
+    S7_Optimized := "TRUE";
+    S7_Version := "0.1"
+}
+ORGANIZATION_BLOCK "TemplateDemo"
+    { S7_Language := "SCL" }
+    NETWORK
+        // Calls every template once, so one compile proves them all
+        "InstAnalogInput"(rawValue := "tankLevelRaw", config := "DemoData".tankLevelConfig, status := "DemoData".tankLevelStatus);
+        "InstMotorStarter"(startPb := "pumpStartPb", stopOk := "stopOk", interlockOk := "interlockOk", runFeedback := "pumpRunFeedback",
+                           resetPb := "resetPb", runCmd => "pumpRunCmd");
+        "InstAlarmLatch"(condition := "DemoData".tankLevelStatus.highHigh, ackPb := "resetPb", lamp => "alarmLamp");
+        "InstMotorReversing"(startForwardPb := "DemoData".forwardCmd, startReversePb := "DemoData".reverseCmd, stopOk := "stopOk", interlockOk := "interlockOk");
+        "InstValveOnOff"(openRequest := "DemoData".valveOpenCmd, interlockOk := "interlockOk", openFeedback := FALSE, closedFeedback := TRUE, resetPb := "resetPb");
+        "InstPumpLeadLag"(runRequest := "DemoData".tankLevelStatus.high, helpRequest := "DemoData".tankLevelStatus.highHigh, pump1Ready := TRUE, pump2Ready := TRUE);
+        "InstBatchSequence"(startPb := "DemoData".batchStartCmd, stopOk := "stopOk", resetPb := "resetPb", levelHigh := "DemoData".tankLevelStatus.high,
+                            levelLow := "DemoData".tankLevelStatus.low);
+        // Commands from the HMI are used once, then cleared here
+        "DemoData".batchStartCmd := FALSE;
+        "DemoData".forwardCmd := FALSE;
+        "DemoData".reverseCmd := FALSE;
+    END_NETWORK
+END_ORGANIZATION_BLOCK

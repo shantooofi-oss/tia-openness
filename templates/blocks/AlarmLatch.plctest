@@ -1,0 +1,30 @@
+unit AlarmLatch
+scan 100ms
+
+test "short blips are ignored"
+  condition = true
+  run 500ms
+  condition = false
+  run 1s
+  expect not active and not unacknowledged
+
+test "stays until acknowledged"
+  condition = true
+  run 1500ms
+  expect active and unacknowledged and lamp
+  condition = false
+  run 1s
+  expect not active and unacknowledged and lamp
+  ackPb = true
+  run 1 scan
+  expect not unacknowledged and not lamp
+
+test "a stuck button doesn't hide the next alarm"
+  ackPb = true
+  run 1s
+  condition = true
+  run 2s
+  expect unacknowledged
+
+fuzz "the lamp is never off while something is wrong" 5000 scans
+  always lamp or not (active or unacknowledged)

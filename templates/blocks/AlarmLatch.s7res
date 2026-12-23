@@ -1,0 +1,29 @@
+﻿MultiLingualTexts:
+  - id: BLOCK_TITLE
+    en-US: One alarm with delay, latch and acknowledge
+  - id: VAR_1
+    en-US: TRUE while the problem is there
+  - id: VAR_2
+    en-US: ignores short blips
+  - id: VAR_3
+    en-US: the problem is there now
+  - id: VAR_4
+    en-US: stays on until someone acknowledges it
+  - id: VAR_5
+    en-US: on while active or not acknowledged
+  - id: NW1_TITLE
+    en-US: Delay the condition
+  - id: NW1_COMMENT
+    en-US: The alarm comes in once the condition has been on for delayTime.
+  - id: NW2_TITLE
+    en-US: Acknowledge
+  - id: NW2_COMMENT
+    en-US: Works on the press, so a stuck button cannot hide the next alarm.
+  - id: NW3_TITLE
+    en-US: Latch a new alarm
+  - id: NW3_COMMENT
+    en-US: After the acknowledge network, so a new alarm wins over a press in the same scan.
+  - id: NW4_TITLE
+    en-US: Lamp
+  - id: NW4_COMMENT
+    en-US: On while the alarm is active or waiting for an acknowledge.
