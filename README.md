@@ -30,9 +30,11 @@ It only reads. It never changes or saves your project. You need TIA V21 with Ope
 
 | AI | How |
 |---|---|
-| Claude | In a Project: add this repo from GitHub to the project knowledge. Sync it after updates |
-| Grok | Connect GitHub and point it at this repo |
+| Claude | In a Project: add this repo from GitHub to the project's context |
+| Grok | Connect GitHub under Connectors, then make a project |
 | Any other | Upload `AGENTS.md`, the `skills` folder and `tools/tiaplc/tiaplc.pyz` |
+
+Then paste the prompt from [docs/project-prompt.md](docs/project-prompt.md) into the project's instructions. It tells the AI to read this repo first, so you don't have to say it in every chat.
 
 **2. Post your company's programming guidelines to your AI** (once). In the project's files, or as an upload in the chat. PDF or Word is fine. They're **not** in this repo and never go in it, your AI works from what you gave it. If it can't find any, it asks. More: [docs/guidelines.md](docs/guidelines.md).
 
