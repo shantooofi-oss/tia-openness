@@ -4,6 +4,8 @@ Read-only export of an open TIA Portal V21 project, made for AI program review.
 
 **It never saves, compiles, imports, deletes or changes anything in your project.** It only reads the project and writes files to your user folder.
 
+**Quickest way:** double-click `export.cmd` in the main folder. It builds this tool when needed, runs it and opens the folder with the zip. The rest of this page is what it does, by hand.
+
 ## One-time setup
 
 You need:

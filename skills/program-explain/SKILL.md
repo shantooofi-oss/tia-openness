@@ -9,6 +9,8 @@ Someone has a program they didn't write, forgot, or have to hand over. Make it c
 
 ## 1. What do they need?
 
+No export yet? Give them the card in `skills/tia-export/SKILL.md`.
+
 | They ask | Give them | Run |
 |---|---|---|
 | What does this program do? | Overview | `explain export.zip` |

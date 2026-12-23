@@ -8,6 +8,22 @@ Gives any AI (Claude, Grok, ChatGPT...) what it needs to work on Siemens TIA Por
 | **Explain** | What a program does, how the sequence runs, why an output won't come on, what changed | "Explain this project", "Why won't the pump start?" |
 | **Write** | New or changed PLC code in ladder or SCL, checked and tested before it goes into TIA | "Write a block that...", "Fix finding M2" |
 
+## Get your project out of TIA
+
+Ask your AI **"how do I export?"** and it gives you this. Or do it now:
+
+1. In TIA V21, open your project and compile it: right-click the PLC > **Compile > Software (rebuild all)**.
+2. **First time:** open `cmd`, paste this, press Enter. It downloads the tool and exports right after:
+
+```
+cd /d "%USERPROFILE%" && curl -L -o tia-openness.zip https://github.com/shantooofi-oss/tia-openness/archive/refs/heads/main.zip && tar -xf tia-openness.zip && tia-openness-main\export.cmd
+```
+
+3. **Every time after that:** double-click `export.cmd` in the `tia-openness-main` folder in your user folder.
+4. Click **Yes to all** if TIA asks. A folder opens with your zip. Give that zip to your AI.
+
+It only reads. It never changes or saves your project. You need TIA V21 with Openness, the .NET SDK, and your Windows user in the group **Siemens TIA Openness**.
+
 ## Start
 
 **1. Connect your AI to this repo**
@@ -20,7 +36,7 @@ Gives any AI (Claude, Grok, ChatGPT...) what it needs to work on Siemens TIA Por
 
 **2. Post your company's programming guidelines to your AI** (once). In the project's files, or as an upload in the chat. PDF or Word is fine. They're **not** in this repo and never go in it, your AI works from what you gave it. If it can't find any, it asks. More: [docs/guidelines.md](docs/guidelines.md).
 
-**3. Export your project** (for Review, Explain, and changes to an existing program). Build `tools/TiaExport` once, compile the PLC in TIA, run `TiaExport.exe`. It only reads. You get one zip.
+**3. Export your project** (for Review, Explain, and changes to an existing program). See above: `export.cmd`. You get one zip.
 
 **4. Paste one of these**, with the zip:
 
@@ -61,7 +77,9 @@ Check it in TIA, then Ctrl+S. To undo, close without saving. Want something chan
 
 ```
 AGENTS.md                    what every AI reads first
+export.cmd                   double-click it to export the project that's open in TIA
 skills/
+  tia-export/                the quick answer to "how do I export?"
   program-review/        Review mode
   program-explain/       Explain mode
   program-write/         Write mode, ladder and SCL syntax
@@ -83,6 +101,7 @@ docs/                        your guidelines, list of checks, how to write tests
 |---|---|
 | TiaExport 0.2.0 | Ran in TIA V21 on two test projects |
 | TiaExport 0.3 | CPU settings, module channels and HMI bindings ran in TIA V21 (2026-12-23). Software units, screen groups and HMI alarms are only tested against the mock |
+| `export.cmd` | Tested in a Windows emulator with a stand-in for the tool: first run, update, errors, folders with spaces. Not run on a real PC with TIA yet |
 | SDBuild `build`, `export`, `hmi` | Ran in TIA V21. The newest `build` made the template project on 2026-12-23 |
 | SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. Not tried yet: blocks in folders, data types, more than one PLC. Use `--dry` first |
 | tiaplc | Tested on a real export, real TIA ladder and FBD files, and a planted bug for every check |

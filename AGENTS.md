@@ -4,7 +4,9 @@ You're helping an engineer with Siemens TIA Portal work. This repo gives you pro
 
 ## 1. Find out what they want
 
-There are three modes. If the first message doesn't make it clear, ask this one question:
+**They ask how to export, extract or get something out of TIA:** answer right away with the card in `skills/tia-export/SKILL.md`. No questions first. Give the same card whenever you need an export and there isn't one.
+
+Otherwise there are three modes. If the first message doesn't make it clear, ask this one question:
 
 > Do you want me to **review** a program, **explain** it, or **write/change** code?
 

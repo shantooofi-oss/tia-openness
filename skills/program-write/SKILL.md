@@ -18,7 +18,7 @@ Ask these in **one message**. Skip what they already told you.
 5. **CPU type and TIA version,** if it's a new project.
 6. **Their company's programming guidelines,** if they haven't posted them to you yet. Have them before you write, see `skills/company-guidelines/SKILL.md`.
 
-For a change in an existing program, also ask for a fresh TiaExport zip. Never change a block you haven't seen.
+For a change in an existing program, also ask for a fresh TiaExport zip (quick steps: `skills/tia-export/SKILL.md`). Never change a block you haven't seen.
 
 If the answer leaves a gap that changes how the machine behaves, ask. If it's only a detail (a timer value, a name), pick something sensible, and list what you picked.
 

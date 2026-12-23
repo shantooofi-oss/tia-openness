@@ -10,7 +10,7 @@ You get an export, you give back one report: what's wrong, why it matters, exact
 ## 1. Get the inputs
 
 Ask for whatever is missing, in one message:
-1. **The TiaExport zip.** If they don't have one: `tools/TiaExport/README.md`.
+1. **The TiaExport zip.** If they don't have one, give them the card in `skills/tia-export/SKILL.md`.
 2. **A short description:** what the machine does, the main sequence, anything safety-related, what they're worried about.
 3. **Their company's programming guidelines,** if they haven't posted them to you yet. See `skills/company-guidelines/SKILL.md`.
 
