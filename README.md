@@ -66,7 +66,7 @@ New project, or into the one I have open:
 
 The AI asks for the rest, including whether you want ladder or SCL.
 
-**Got an IO list?** Add it, any format. The AI makes a clean list out of it, shows you how it read it, and waits for your OK. No list yet: fill in [docs/io-list-template.csv](docs/io-list-template.csv).
+**Got an IO list?** Just paste the file, any format, no message needed. The AI makes a clean list out of it, shows you how it read it, waits for your OK and then asks if you want the project built. No list yet: fill in [docs/io-list-template.csv](docs/io-list-template.csv).
 
 **5. Code from Write mode** comes as one job file. In `tools\SDBuild`:
 

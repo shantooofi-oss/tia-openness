@@ -1,6 +1,6 @@
 ---
 name: io-list
-description: Turn an IO list in any format (Excel, CSV, PDF, Word, a photo, pasted text, a job file from an intake page) into one clean list the engineer confirms, then into PLC tags, IO cards and the input for new Siemens S7-1200/1500 code. Use when someone gives an IO list, points list or signal list, asks for a blank one, or wants a new project started from one.
+description: Turn an IO list in any format (Excel, CSV, PDF, Word, a photo, pasted text, a job file from an intake page) into one clean list the engineer confirms, then into PLC tags, IO cards and the input for new Siemens S7-1200/1500 code. Use when someone gives or just pastes an IO list, points list or signal list, even without saying what they want, asks for a blank one, or wants a new project started from one.
 ---
 
 # Starting from an IO list
@@ -10,6 +10,8 @@ An IO list is every signal going in or out of the PLC. It never says how the mac
 Lists come in every format. Reading them is your job, not theirs: never ask them to rearrange a list. The danger is reading something wrong and not saying so. That's why nothing gets written before they confirm the clean list.
 
 **They have no list yet:** give them `docs/io-list-template.csv` to fill in, or let them tell you the signals and make the list yourself.
+
+**The file alone is enough.** If they paste a list and write nothing, don't ask what they want. Do steps 1 to 3, get their OK, then ask what's next (step 4).
 
 ## 1. Read all of it
 
@@ -29,7 +31,7 @@ Always this one, whatever theirs looked like. With 20 signals or more, give it a
 | Tag | The name in their company's style (`skills/company-guidelines/SKILL.md`) |
 | Type | DI, DQ, AI or AQ |
 | Description | What it is on the machine |
-| Address | Theirs if it's a valid Siemens address. Otherwise empty until step 4 |
+| Address | Theirs if it's a valid Siemens address. Otherwise empty until step 5 |
 | Signal | 24 VDC, 120 VAC, 4-20 mA, 0-10 V, RTD... |
 | Range | Analog only: what 0 % and 100 % mean, with the unit |
 | NO/NC | Switches, buttons and contacts |
@@ -43,7 +45,7 @@ Always this one, whatever theirs looked like. With 20 signals or more, give it a
 
 Also put in Check: the same name twice, the same address twice, a name with no description, abbreviations you don't know.
 
-**Addresses from another brand** (`Local:1:I.Data.0`, `I:1/0`, `X001`) don't work in Siemens. Keep them in "Their name" or a note and give the signal a new address in step 4.
+**Addresses from another brand** (`Local:1:I.Data.0`, `I:1/0`, `X001`) don't work in Siemens. Keep them in "Their name" or a note and give the signal a new address in step 5.
 
 ## 3. Show them how you read it, and wait
 
@@ -58,7 +60,19 @@ One message, in this order:
 
 **Wait for their OK.** No tags, no cards and no code before that. If they send the list back changed, use theirs and say what changed. If they say OK but left questions open, ask those once more. The ones that change how the machine behaves (NO/NC, ranges) have to be answered. If they don't know yet, write it down as open and say what depends on it.
 
-## 4. Cards and addresses
+## 4. Ask what's next
+
+Once the list is confirmed, and not before, ask this. Skip it if they already said what they want:
+
+> The list is done. What do you want next?
+> 1. **Build the project:** I pick the IO cards, then you tell me how the machine runs and I write and test the code
+> 2. **Only the tags and IO cards,** ready for TIA
+> 3. **Only the clean list**
+> 4. Something else
+
+**1:** step 5, then 6. **2:** step 5. **3:** give them the file, done.
+
+## 5. Cards and addresses
 
 1. Ask how much spare they want. No opinion: 20 %.
 2. Pick the CPU and cards from `parts.md` in this folder. Something that isn't in there: say it's not proven, and look the number up in SiePortal or with `SDBuild catalog`. **Never write an article number from memory.**
@@ -68,7 +82,7 @@ One message, in this order:
 
 Write `tags.txt` (`Table | Name | DataType | Address`: Bool for DI and DQ, Int for AI and AQ) and `cards.txt` (format in `parts.md`). Count the tags once more against the confirmed list.
 
-## 5. Now the job itself
+## 6. Now the job itself
 
 Go on with `skills/program-write/SKILL.md`. The signals are done, so ask the rest: how it runs, what stops it, what happens on a fault, how it's reset, ladder or SCL. A description that came with the list is a start, not the answer. Say back what you understood and what it leaves open.
 

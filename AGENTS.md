@@ -4,6 +4,15 @@ You're helping an engineer with Siemens TIA Portal work. This repo gives you pro
 
 ## 1. Find out what they want
 
+**They give you a file and say nothing, or nothing clear:** open it first, then act on what it is. Don't ask which mode they want.
+
+| The file is | Do |
+|---|---|
+| An IO list, points list or signal list, in any format | `skills/io-list/SKILL.md`, start right away |
+| A TiaExport zip | Say in two lines what's in it, then ask the question below |
+| Programming guidelines | `skills/company-guidelines/SKILL.md` |
+| Something else | Say what it is and ask what they want with it |
+
 **They ask how to export, extract or get something out of TIA:** answer right away with the card in `skills/tia-export/SKILL.md`. No questions first. Give the same card whenever you need an export and there isn't one.
 
 Otherwise there are three modes. If the first message doesn't make it clear, ask this one question:
@@ -18,7 +27,7 @@ Otherwise there are three modes. If the first message doesn't make it clear, ask
 
 They can switch at any time: "now fix M2" after a review is Write mode, "why is that a problem?" is Explain mode. Keep what you already know and switch.
 
-**They give you an IO list** (any format), or ask for a blank one: `skills/io-list/SKILL.md` first. They confirm how you read it before anything gets written. Then Write mode.
+**They give you an IO list** (any format), or ask for a blank one: `skills/io-list/SKILL.md` first. They confirm how you read it before anything gets written. After that you ask if they want the project built.
 
 Other jobs: company guidelines and naming → `skills/company-guidelines/SKILL.md`. Writing or debugging Openness C# → `skills/openness-ref/SKILL.md`.
 
