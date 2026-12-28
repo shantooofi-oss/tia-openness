@@ -2,9 +2,11 @@
 
 The browser tests need Chrome and 'pip install playwright'. Without them they're skipped."""
 import io
+import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,7 +17,7 @@ sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import seeded  # noqa: E402
 import side_by_side  # noqa: E402
-from tiaplc import cli, page, sim  # noqa: E402
+from tiaplc import cli, machine, page, sim  # noqa: E402
 from tiaplc.analysis import Analysis  # noqa: E402
 from tiaplc.project import load, load_files  # noqa: E402
 
@@ -60,6 +62,77 @@ class SideBySide(unittest.TestCase):
     def test_the_mixing_station(self):
         prj = load(STATION)
         self.assertIsNone(side_by_side.compare(prj, prj.plcs["PLC_1"], None, 1500, 3, (100, 100, 1000)))
+
+
+    def test_the_machine_does_the_same_in_both(self):
+        prj = load(STATION)
+        plc, text = prj.plcs["PLC_1"], prj.sources["machine.txt"]
+        prog = page.Page(prj, plc, None, text)
+        js, data = prog.data()
+        u = sim.Unit(plc, Analysis(plc), None)
+        plant = machine.Machine(u, text)
+        tags = {t.name.lower(): prog.p.roots[t.name.lower()][2] for t in plc.tags.values()}
+        steps, want = [], []
+        for k in range(900):
+            sets = {"startPb": k % 200 in (5, 6), "safetyOk": not 450 < k < 460}
+            for n, v in sets.items():
+                u.sim.tags[n.lower()] = v
+            plant.step(100)
+            u.scan(100)
+            steps.append([[tags[n.lower()], int(v)] for n, v in sets.items()])
+            want.append([int(u.sim.tags[n]) for n in tags])
+        code = js + f"""
+const p = makePlc({json.dumps(data)}), out = [];
+for (const s of {json.dumps(steps)}) {{ for (const [a, v] of s) p.F[a] = v; p.machine(100); p.run(100); out.push({json.dumps(list(tags.values()))}.map(a => p.F[a])); }}
+console.log(JSON.stringify(out));"""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "x.js"), "w", encoding="utf-8") as f:
+                f.write(code)
+            got = json.loads(subprocess.run(["node", f.name], capture_output=True, text=True, check=True).stdout)
+        for k, (a, b) in enumerate(zip(want, got)):
+            self.assertEqual(dict(zip(tags, a)), dict(zip(tags, b)), f"scan {k}")
+        self.assertGreater(max(w[list(tags).index("tanklevelraw")] for w in want), 15000)
+
+
+class ClosedLoop(unittest.TestCase):
+    """The AI's own test run: a program with a simulated machine."""
+
+    def station(self, *change):
+        prj = load(STATION)
+        files = dict(prj.sources)
+        for a, b in change:
+            path = next(k for k, v in files.items() if a in v and not k.endswith(".plctest"))
+            files[path] = files[path].replace(a, b)
+        with open(os.path.join(STATION, "station.plctest"), encoding="utf-8") as f:
+            return sim.run_tests(load_files(files).plcs["PLC_1"], f.read(), machine=files["machine.txt"])
+
+    def test_the_station_passes_and_says_what_happened(self):
+        res = self.station()
+        self.assertEqual([r.error for r in res if not r.ok], [])
+        log = "\n".join(res[0].log)
+        self.assertRegex(log, r"valveACmd off, valveBCmd on, InstSequence.state 10 -> 20, tankLevelRaw at \d+")
+
+    def test_mistakes_in_the_code_come_out(self):
+        for a, b in (("#level >= #amountA + #amountB", "#level >= #amountA + #amountB + 100.0"),            # waits for more than fits
+                     ("IF #instMix.Q THEN", "IF #instMix.Q AND #level < #EMPTY_LITERS THEN"),                # never leaves the step
+                     ("#openB := #statState = #STATE_FILL_B", "#openB := #statState = #STATE_FILL_B OR #statState = #STATE_FILL_A"),
+                     ("#tempGo := #stopOk AND #permissive", "#tempGo := #permissive"),                       # the stop button does nothing
+                     ("Contact( #safetyOk )", "")):
+            with self.subTest(change=b):
+                self.assertTrue(any(not r.ok for r in self.station((a, b))))
+
+    def test_a_held_input_stays_until_release(self):
+        prj = small('ORGANIZATION_BLOCK "Main" BEGIN "q" := "i"; END_ORGANIZATION_BLOCK', "T | q | Bool | %Q0.0\nT | i | Bool | %I0.0\nT | f | Bool | %I0.1\n")
+        text = 'program\nmachine\ntest "x"\n "i" = true\n "f" = false\n run 1s\n expect "q" and not "f"\n release "f"\n run until "f" max 1s\n run until not "q" max 1s\n'
+        r = sim.run_tests(prj.plcs["P"], text, machine="f = q")[0]
+        self.assertIn('not "q" never happened in 1 s', r.error)
+
+    def test_machine_mistakes_are_named(self):
+        prj = small('ORGANIZATION_BLOCK "Main" BEGIN ; END_ORGANIZATION_BLOCK', "T | q | Bool | %Q0.0\n")
+        for bad in ("nonsense", "nope = q", "q rises 5/s while"):
+            self.assertIn("machine file, line 1", sim.run_tests(prj.plcs["P"], 'program\nmachine\ntest "x"\n run 1 scan\n', machine=bad)[0].error)
+        with self.assertRaises(sim.SimError):
+            sim.run_tests(prj.plcs["P"], 'program\nmachine\ntest "x"\n run 1 scan\n')
 
 
 class Pages(unittest.TestCase):

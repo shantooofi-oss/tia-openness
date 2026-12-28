@@ -1,10 +1,6 @@
-# The simulator page
+# Clicking through a program (optional)
 
-`tiaplc play` turns a program into one web page that runs it. No PLC, no PLCSIM, no TIA, no licence, nothing to install. It works on a phone, offline, and nothing leaves your device.
-
-**Try it:** download [examples/mixing-station/play.html](../examples/mixing-station/play.html) (the button with the arrow, top right on GitHub), open it, press **Start** on the screen and set the speed to 5x.
-
-**Your own program:** give your AI the export and say "simulate this". Or do it yourself:
+The AI tests programs by itself with `tiaplc test` ([how](plctest.md)). This is for when **you** want to click through one: `tiaplc play` makes one web page that runs it. No PLC, PLCSIM, TIA or licence. It works offline and on a phone.
 
 ```
 python tiaplc.pyz play MyProject.zip -o play.html
@@ -26,20 +22,9 @@ python tiaplc.pyz play MyProject.zip -o play.html
 
 Keys: space runs and pauses, `.` does one scan. If the PLC would go to STOP (array index outside its range, division by 0, endless loop), it stops there and shows the line.
 
-## machine.txt
+## The machine around it
 
-What your machine does with the outputs. Put it next to the code, or use `--machine file`. Without one, feedback signals and normally closed contacts are guessed from the tag names, and the page says so.
-
-| Line | Means |
-|---|---|
-| `stopOk, doorClosed start on` | On from the beginning |
-| `level starts at 5000` | Start value |
-| `valveOpen = valveCmd after 1s` | Follows 1 s later, on and off |
-| `running = cmd AND NOT overload` | Any SCL expression |
-| `level rises 1400/s while valveOpen` | Goes up. `falls` goes down. The rate can be a tag |
-| `level stays 0..27648` | Its limits |
-
-On the page you can switch each rule off. An input you change yourself is forced (yellow) until you give it back.
+It reads the same `machine.txt` as the tests ([how to write one](plctest.md#with-a-simulated-machine)). Without one, feedback signals and normally closed contacts are guessed from the tag names, and the page says so. On the page you can switch each rule off. An input you change yourself is forced (yellow) until you give it back.
 
 ## More than one file, one block, other scan times
 

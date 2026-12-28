@@ -7,6 +7,7 @@ import zlib
 from . import DISCLAIMER, __version__, sim
 from .analysis import Analysis
 from .ast import Block, Lit, Network, Ref, Type, walk_expr
+from .machine import limits_of, parse
 from .parser import ParseError, Parser
 from .play import SHOWN, SYS, Code, Layout, Program, Stop, Val, engine, q, read_part
 
@@ -101,68 +102,60 @@ class Page:
     # ---------- the machine around the PLC ----------
     def machine(self, text):
         """machine.txt: what the plant does with the outputs. One rule per line."""
-        code, start, acc, limits = [], [], {}, {}
-        lines = [(n, re.sub(r"(//|#(?=\s|$)).*$", "", ln).strip()) for n, ln in enumerate(text.splitlines(), 1)]
+        code, acc, limits, rules = [], {}, {}, parse(text)
 
         def number(L, at, js, line):
             return f"F[{at}]={self.look.fit(Val(js, 'r'), L, line)}" if L.kind in "rl" else f"F[{at}]=rnd({js})"
-        for n, ln in lines:
-            m = re.match(r"^(.+?)\s+stays?\s+(-?[\d.]+)\s*\.\.\s*(-?[\d.]+)$", ln, re.I)
-            if m:
+        for n, ln, kind, *a in rules:
+            if kind == "stays":
                 try:
-                    limits[self.spot(m.group(1))[0]] = (float(m.group(2)), float(m.group(3)))
+                    limits[self.spot(a[0])[0]] = (a[1], a[2])
                 except (Stop, ParseError) as e:
                     self.warn.append(f"machine file, line {n}: {e}")
-        for n, ln in lines:
-            if not ln or re.search(r"\sstays?\s+-?[\d.]", ln, re.I):
+        for n, ln, kind, *a in rules:
+            if kind == "stays":
                 continue
+            i, before = len(self.rules), self.look.tmp
+            self.look.out = []
             try:
-                self.look.out, before = [], self.look.tmp
-                m = re.match(r"^(.+?)\s+starts?\s+(on|off|at\s+(.+))$", ln, re.I)
-                if m:
-                    for name in m.group(1).split(","):
-                        at, L, bit = self.spot(name.strip())
-                        v = m.group(2).lower() == "on"
-                        if m.group(3):
-                            v = Parser(m.group(3)).expr().value if L.kind != "b" else m.group(3).strip().lower() in ("1", "true")
-                        elif L.kind != "b":
-                            raise Stop(f"{name.strip()} isn't a Bool, use: {name.strip()} starts at 100")
+                if kind == "bad":
+                    raise Stop(f"can't read '{ln}'")
+                if kind == "start":
+                    places = []
+                    for name in a[0]:
+                        at, L, bit = self.spot(name)
+                        if L.kind == "b":
+                            v = a[1].lower() in ("on", "1", "true")
+                        elif a[1] in ("on", "off"):
+                            raise Stop(f"{name} isn't a Bool, use: {name} starts at 100")
+                        else:
+                            v = self.p.sim.value(sim.Frame(None, sim.Obj()), self.ref(a[1]))
                         self.p.image[at] = v
-                        start.append(at)
-                    self.rules.append({"t": ln, "on": 1, "w": start[-len(m.group(1).split(",")):], "s": 1})
+                        places.append(at)
+                    self.rules.append({"t": ln, "on": 1, "w": places, "s": 1})
                     continue
-                i = len(self.rules)
-                m = re.match(r"^(.+?)\s+(rises|falls)\s+(.+?)\s*(?:/\s*s|per\s+s(?:econd)?)(?:\s+while\s+(.+))?$", ln, re.I)
-                if m:
-                    at, L, bit = self.spot(m.group(1))
+                at, L, bit = self.spot(a[0])
+                if kind == "ramp":
                     if L.kind not in "irl":
-                        raise Stop(f"{m.group(1)} isn't a number")
-                    rate = self.look.val(self.ref(m.group(3)))
-                    cond = self.look.val(self.ref(m.group(4))) if m.group(4) else None
+                        raise Stop(f"{a[0]} isn't a number")
+                    rate, cond = self.look.val(self.ref(a[2])), self.look.val(self.ref(a[3])) if a[3] else None
                     if rate.kind not in "ir" or cond and cond.kind != "b" or self.look.out or self.look.tmp != before:
                         raise Stop("the rate has to be a number and the condition a Bool")
                     if at not in acc:
                         acc[at] = self.p.take(Layout("l", "LReal"))
-                        code.append(f"if(Math.abs(F[{acc[at]}]-F[{at}])>1)F[{acc[at]}]=F[{at}];")
-                    lo, hi = limits.get(at, (0, 27648) if any(x["p"] == at and "r" in x for x in self.io) else sim.INT_RANGE.get(L.name.upper(), (-1e30, 1e30)))
-                    sign = "+" if m.group(2).lower() == "rises" else "-"
-                    code.append(f"if(!off[{i}]{'&&(' + cond.js + ')' if cond else ''}){{F[{acc[at]}]=Math.min({hi},Math.max({lo},F[{acc[at]}]{sign}({rate.js})*dt/1000));{number(L, at, f'F[{acc[at]}]', n)};}}")
-                    self.rules.append({"t": ln, "on": 1, "w": [at]})
-                    continue
-                m = re.match(r"^(.+?)\s*:?=\s*(.+?)(?:\s+after\s+(\S+))?$", ln, re.I)
-                if not m:
-                    raise Stop(f"can't read '{ln}'")
-                at, L, bit = self.spot(m.group(1))
-                v = self.look.val(self.ref(m.group(2)))
-                js = self.look.fit(v, L, n)
-                if self.look.out or self.look.tmp != before or L.kind not in "birltS" or bit is not None:
-                    raise Stop(f"can't do '{ln}'")
-                if m.group(3):
-                    wait = sim.duration(m.group(3), n)
-                    x = self.p.take(Layout("l", "LReal", 2))
-                    code.append(f"{{const v={js};if(v!==F[{x}]){{F[{x}]=v;F[{x + 1}]=now}}if(!off[{i}]&&now-F[{x + 1}]>={wait})F[{at}]=v;}}")
+                    x, tag = acc[at], self.plc.tags.get(a[0].strip().strip('"').lower())
+                    lo, hi = limits.get(at) or limits_of(tag.area if tag else "", L.name)
+                    code.append(f"if(Math.abs(F[{x}]-F[{at}])>1)F[{x}]=F[{at}];if(!off[{i}]{'&&(' + cond.js + ')' if cond else ''})"
+                                f"{{F[{x}]=Math.min({hi},Math.max({lo},F[{x}]{a[1]}({rate.js})*dt/1000));{number(L, at, f'F[{x}]', n)};}}")
                 else:
-                    code.append(f"if(!off[{i}])F[{at}]={js};")
+                    js = self.look.fit(self.look.val(self.ref(a[1])), L, n)
+                    if self.look.out or self.look.tmp != before or L.kind not in "birlt" or bit is not None:
+                        raise Stop(f"can't do '{ln}'")
+                    if a[2]:
+                        x = self.p.take(Layout("l", "LReal", 2))
+                        code.append(f"{{const v={js};if(v!==F[{x}]){{F[{x}]=v;F[{x + 1}]=now}}if(!off[{i}]&&now-F[{x + 1}]>={sim.duration(a[2], n)})F[{at}]=v;}}")
+                    else:
+                        code.append(f"if(!off[{i}])F[{at}]={js};")
                 self.rules.append({"t": ln, "on": 1, "w": [at]})
             except (Stop, ParseError, sim.SimError, AttributeError, ValueError) as e:
                 self.warn.append(f"machine file, line {n}: {e}")

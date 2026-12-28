@@ -8,7 +8,7 @@ Gives any AI (Claude, Grok, ChatGPT...) what it needs to work on Siemens TIA Por
 | **Explain** | What a program does, how the sequence runs, why an output won't come on, what changed | "Explain this project", "Why won't the pump start?" |
 | **Write** | New or changed PLC code in ladder or SCL, checked and tested before it goes into TIA | "Write a block that...", "Fix finding M2" |
 
-And **"Simulate this"** gives you one web page that runs your program: its IO, its HMI screens, live ladder and SCL, and "why is this off?". No PLC, PLCSIM or licence, and it works on a phone. Try the [demo](examples/mixing-station/play.html) (download it and open it), or read [how it works](docs/simulator.md).
+**Before you get any code, the AI runs it.** It simulates your machine around the program (valves that open, a tank that fills), plays a whole cycle, breaks things on purpose, and fixes what goes wrong first. No PLC or PLCSIM needed.
 
 ## Get your project out of TIA
 
@@ -89,18 +89,18 @@ skills/
   program-review/        Review mode
   program-explain/       Explain mode
   program-write/         Write mode, ladder and SCL syntax
-  simulate/              a web page that runs the program
+  simulate/              how the AI runs a program with a simulated machine
   io-list/               from an IO list in any format to tags and IO cards
   company-guidelines/            how the AI uses the guidelines you post to it
   openness-ref/          proven TIA Openness calls and fixes
 tools/
   TiaExport/                 read-only export of the open project (C#)
   SDBuild/                   builds projects, adds blocks, makes HMI screens (C#, changes projects)
-  tiaplc/                    analyzer, PLC simulator and simulator page (Python)
+  tiaplc/                    analyzer and PLC simulator (Python)
   mock-tia/                  pretend TIA for testing the tools
 templates/                   ready blocks with tests
-examples/                    a mixing station to try, and what the output looks like
-docs/                        your guidelines, the simulator page, list of checks, how to write tests, sources
+examples/                    a mixing station with its simulated machine, and what the output looks like
+docs/                        your guidelines, list of checks, how to write tests, sources
 ```
 
 ## What's proven
@@ -114,7 +114,8 @@ docs/                        your guidelines, the simulator page, list of checks
 | SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. New data types and constants ran on 2026-12-28. Not tried yet: replacing blocks in folders or data types, more than one PLC. Use `--dry` first |
 | SDBuild `cards` | Ran in TIA V21 (2026-12-23): 8 cards in free slots with the right addresses. 4-20 mA had to be set by hand |
 | tiaplc | Tested on a real export, real TIA ladder and FBD files, and a planted bug for every check |
-| Simulator page | New (2026-12-28). It does the same as `tiaplc test`, value for value, on the templates, the demo and 1,400 random programs. Tried in Chrome, on a computer and at phone size. Not compared with PLCSIM or a real CPU yet, and exported screens have only been tried with made-up ones |
+| Simulated machine | New (2026-12-28). Runs the mixing station through whole batches and faults. Not used on a real job, and not compared with PLCSIM or a real CPU yet |
+| Optional page to click through a program | Same results as the simulator on the templates, the mixing station and 1,400 random programs. Tried in Chrome |
 | Mixing station demo | Passes the check and its tests in the simulator. Not compiled in TIA yet |
 | IO list | New (2026-12-28). The IO cards in the parts list went into a TIA V21 project. The steps haven't been used on a real job's list yet |
 | Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |

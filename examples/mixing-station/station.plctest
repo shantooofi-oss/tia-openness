@@ -1,49 +1,39 @@
 program
+machine                 # machine.txt moves the valves and the level
 scan 100ms
 
-# The test moves the valves and the level itself, as the plant would
 test "a whole batch"
-  "stopOk" = true
-  "safetyOk" = true
-  "valveAClosed" = true
-  "valveBClosed" = true
-  "drainClosed" = true
-  run 2 scans
+  run 1s
   expect not "valveACmd" and not "runLamp"
   "startPb" = true
   run 2 scans
   "startPb" = false
-  expect "valveACmd" and "runLamp"
-  "valveAClosed" = false
-  "valveAOpen" = true
-  "tankLevelRaw" = 11200
+  run until "valveBCmd" max 30s
+  expect not "valveACmd"
+  run until "mixerCmd" max 30s
+  expect "StationData".level.value > 139.0 and "StationData".level.value < 155.0
+  run until "drainCmd" max 10s
+  run until "StationData".batches = 1 max 60s
+  run 5s
+  expect not "runLamp" and not "alarmLamp"
+
+test "stop in the middle: it holds, and goes on where it was after a new start"
+  "startPb" = true
+  run 3s
+  "startPb" = false
+  "stopOk" = false
+  run 1 scan
+  expect not "valveACmd"
+  "stopOk" = true
+  run 5s
+  expect not "valveACmd" and "InstSequence".held
+  "startPb" = true
   run 2 scans
-  expect "valveBCmd" and not "valveACmd"
-  "valveAOpen" = false
-  "valveAClosed" = true
-  "valveBClosed" = false
-  "valveBOpen" = true
-  "tankLevelRaw" = 19400
-  run 2 scans
-  expect "mixerCmd" and not "valveBCmd"
-  "valveBOpen" = false
-  "valveBClosed" = true
-  "mixerRunning" = true
-  run 9s
-  expect "drainCmd" and not "mixerCmd"
-  "mixerRunning" = false
-  "drainClosed" = false
-  "drainOpen" = true
-  "tankLevelRaw" = 0
-  run 2 scans
-  expect not "drainCmd" and "StationData".batches = 1
+  expect "valveACmd"
+  "startPb" = false
+  run until "StationData".batches = 1 max 2m
 
 test "losing the safety relay holds it, and it needs a new start"
-  "stopOk" = true
-  "safetyOk" = true
-  "valveAClosed" = true
-  "valveBClosed" = true
-  "drainClosed" = true
   "startPb" = true
   run 2 scans
   expect "valveACmd"
@@ -54,19 +44,28 @@ test "losing the safety relay holds it, and it needs a new start"
   "safetyOk" = true
   run 1s
   expect not "valveACmd" and "InstSequence".held
-  "startPb" = true
-  run 2 scans
-  expect "valveACmd"
 
-test "a valve that doesn't open is a fault"
-  "stopOk" = true
-  "safetyOk" = true
-  "valveAClosed" = true
-  "valveBClosed" = true
-  "drainClosed" = true
+test "a valve that sticks is a fault, and the batch goes on after the repair"
+  "valveAOpen" = false              # held by the test, so the machine can't open it
   "startPb" = true
-  run 5s
-  expect "InstValveA".fault and not "valveACmd" and "alarmLamp"
+  run until "InstValveA".fault max 10s
+  "startPb" = false
+  run 1s
+  expect not "valveACmd" and "alarmLamp"
+  release "valveAOpen"
+  "resetPb" = true
+  run 1s
+  "resetPb" = false
+  "startPb" = true
+  run until "StationData".batches = 1 max 2m
+
+test "a broken level wire holds it"
+  "startPb" = true
+  run 3s
+  "startPb" = false
+  "tankLevelRaw" = 32767
+  run 1 scan
+  expect not "valveACmd" and "InstSequence".held
 
 fuzz "nothing moves without the safety relay" 4000 scans
   always "safetyOk" or not ("valveACmd" or "valveBCmd" or "drainCmd" or "mixerCmd")

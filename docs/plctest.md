@@ -32,7 +32,29 @@ fuzz "never both directions" 10000 scans
 | `expect ...` | Must be true now. Any SCL expression |
 | `always ...` | Must be true after **every** scan from the start of this test |
 | `fuzz "..." N scans` | Random inputs for N scans, looking for any moment an `always` breaks. The same run every time, `--seed` gives another one |
+| `run until <expression> max 30s` | Runs until it's true. Fails if it never is. Without `max`: 10 minutes |
+| `machine` | At the top: `machine.txt` answers the outputs, see below |
+| `release x` | Gives an input you set back to the machine |
 | `stub NAME = value` | At the top: an instruction or block the simulator doesn't know returns this |
+
+## With a simulated machine
+
+Without it, a test has to set every feedback and level by hand. With `machine` at the top, `machine.txt` does that before every scan:
+
+| Line in machine.txt | Means |
+|---|---|
+| `stopOk, doorClosed start on` | On from the beginning |
+| `level starts at 5000` | Start value |
+| `valveOpen = valveCmd after 1s` | Follows 1 s later, on and off |
+| `running = cmd AND NOT overload` | Any SCL expression |
+| `level rises 1400/s while valveOpen` | Goes up. `falls` goes down. The rate can be a tag |
+| `level stays 0..27648` | Its limits |
+
+An input you set in a test stays as you set it until `release`. That's how you break things: `"valveAOpen" = false` is a valve that's stuck.
+
+`tiaplc test folder --show` prints what happened: every input, output and sequence state that changed, with the time. Example: [mixing-station](../examples/mixing-station).
+
+## When it fails
 
 When something fails you get the line, the values and the time. A fuzz test also shows the last input changes that led to it.
 

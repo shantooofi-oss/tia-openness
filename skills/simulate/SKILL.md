@@ -1,26 +1,19 @@
 ---
 name: simulate
-description: Turn a Siemens TIA Portal program into a web page that runs it, with its IO, HMI screens, live ladder and SCL, trends and "why is this off?". No PLC, PLCSIM, TIA or licence needed. Use when asked to simulate, run, try, demo or play with a program, to test it by clicking, to show it to someone, or to find out why an output won't come on.
+description: Run a Siemens TIA Portal program in a simulator with a simulated machine around it, and read how it plays out - whole cycles, stops, stuck valves, broken wires - before the engineer gets the code. No PLC, PLCSIM, TIA or licence needed. Use after writing or changing code, and when asked to simulate, test or try a program or to find out what it does when something breaks.
 ---
 
-# Simulator page
+# Run it before they get it
 
-`tiaplc play` makes **one HTML file**. It opens on a computer or a phone, works offline and sends nothing anywhere. You need code execution to make it. Without it, say so and give them the command.
-
-```
-python tiaplc.pyz play export.zip -o play.html
-python tiaplc.pyz play job.txt screens.txt -o play.html      an SDBuild job and its screen file
-python tiaplc.pyz play newcode/ --block MotorStarter         one FB or FC on its own
-```
+**You** run the program and look at what happens. The engineer gets the result, not a toy.
 
 ## 1. Say what the machine does
 
-The program needs something that answers it: valves that open, motors that report back, a tank that fills. That goes in `machine.txt`, next to the code (or `--machine file`). One rule per line:
+Write `machine.txt` next to the code, from the IO list and what they told you: valves that open, motors that report back, a tank that fills.
 
 ```
 # machine.txt
 stopOk, safetyOk start on                    // normally closed contacts, healthy signals
-tankLevelRaw starts at 5000
 valveOpen   = valveCmd after 1s              // on and off both take 1 s
 valveClosed = NOT valveCmd after 1s
 mixerRunning = mixerCmd AND NOT overload after 500ms
@@ -29,32 +22,49 @@ tankLevelRaw rises 1400/s while valveOpen
 tankLevelRaw falls 900/s while drainOpen
 ```
 
-Names are PLC tags or `Db.member`. The part after `=` and `while` is an SCL expression.
+Take it from **what the machine does, not from the code**. If you copy the logic of the program, it can only agree with itself. Times and speeds you picked are guesses. Say so when you hand over.
 
-- **Write it yourself** from the IO list and the program, then show it to the engineer: "this is how I think your machine behaves, is that right?" Speeds and times you picked are guesses. Say so.
-- **Without the file** the tool guesses feedback and normally closed signals from the tag names. The command prints what it guessed. Check it, don't pass it on blindly.
+## 2. Play it through
 
-## 2. Make the page and read what the command says
+A `.plctest` with `program` and `machine` at the top (all commands: `docs/plctest.md`, a full one: `examples/mixing-station/station.plctest`). At least:
 
-It lists everything it can't simulate: blocks missing from the export, system instructions, HMI items. If something on that list matters for what they want to see, say it **before** they try the page. The page shows the same list under **Limits**, and marks the networks.
+- **One whole cycle,** start to finish, and back to idle. Then a second one.
+- **A stop in the middle** of every step that moves something. Does it stop, does it stay stopped, does it go on right?
+- **Every device that can stick:** hold its feedback (`"valveAOpen" = false`), check the fault, `release` it, reset, start again.
+- **A broken wire** on every analog input (`"levelRaw" = 32767`).
+- **What must never happen,** as a `fuzz` with `always` lines.
 
-Then try it yourself before you hand it over: write the normal run as a `.plctest` with `program` at the top (`docs/plctest.md`) and run it. The page and the tests do exactly the same thing with the code.
+```
+python tiaplc.pyz test newcode/ --show
+```
 
-## 3. Hand it over
+## 3. Read the timeline, not only the ok
 
-Send the file, and three lines at most:
-- what to press first ("Start on the screen, then set speed to 10x")
-- what the simulated machine does and what you guessed
-- what isn't simulated
+`--show` prints what changed and when. Go through it as if you stood next to the machine:
 
-End with the disclaimer from `AGENTS.md`.
+```
+   10.0 s  valveACmd off, valveBCmd on, InstSequence.state 10 -> 20, tankLevelRaw at 11060
+   11.1 s  valveAOpen off, valveAClosed on, valveBOpen on, valveBClosed off, tankLevelRaw at 12560
+```
 
-## 4. When they come back
+Is the order right? Does anything run at the same time that shouldn't? Does something wait forever, or flicker? Does an output stay on at the end? A test only catches what you wrote down. **If something looks odd, find out why before you go on.** Fix the code, add an `expect` for it, run it all again.
 
-**Copy as test** on the page gives them a `.plctest` with everything they did, scan by scan. If they say "it does something wrong", ask for that text. Run it, then change its `expect` lines to what **should** happen, so it fails, fix the code, and keep the test.
+If the code came from them, don't fix it quietly. Tell them what you saw.
 
-**"Why won't it start?"** On the page: click any signal, then **Why is it off?** It goes back to the inputs that are missing. The page only knows the simulated inputs. On the real machine they have to look at the real ones.
+## 4. Tell them what you saw
+
+A few lines, no log dump:
+- what you ran, and what the machine did in it
+- what went wrong and what you changed
+- what you guessed about the machine
+- what this can't show
+
+End with the disclaimer from `AGENTS.md`. If you couldn't run it, say that first.
 
 ## What it doesn't know
 
 Real scan times, PROFINET, communication, motion, PID, technology objects, system instructions, fail-safe logic. Never use it to judge a safety function. "Works in the simulator" isn't "compiled in TIA", and that isn't "tested on the machine".
+
+## Only if they ask to click through it themselves
+
+`python tiaplc.pyz play newcode/ -o play.html` makes one web page with the IO, screens and live code ([docs/simulator.md](../../docs/simulator.md)). Don't offer it on your own.

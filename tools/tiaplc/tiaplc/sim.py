@@ -832,11 +832,12 @@ class Result:
         return self.error is None
 
 
-def run_tests(plc, text, seed=None):
-    """Runs one .plctest file. Returns a list of Result."""
+def run_tests(plc, text, seed=None, machine=None):
+    """Runs one .plctest file. machine is the text of machine.txt, for files that say 'machine'. Returns a list of Result."""
+    from .machine import Machine, Timeline, id_of
     from .parser import ParseError, Parser
     an = Analysis(plc)
-    unit_name, scan_ms, stubs = None, 100, {}
+    unit_name, scan_ms, stubs, closed = None, 100, {}, False
     tests, cur = [], None
     for no, raw in enumerate(text.splitlines(), 1):
         line = strip_comment(raw).strip()
@@ -848,6 +849,10 @@ def run_tests(plc, text, seed=None):
             unit_name = rest.strip().strip('"')
         elif w == "program":
             unit_name = None
+        elif w == "machine" and cur is None:
+            if machine is None:
+                raise SimError(f"line {no}: this test needs a machine.txt next to the code. It says what the machine does with the outputs, see docs/plctest.md")
+            closed = True
         elif w == "scan" and cur is None:
             scan_ms = duration(rest, no)
         elif w == "stub":
@@ -869,6 +874,9 @@ def run_tests(plc, text, seed=None):
             u = Unit(plc, an, uname)
             u.sim.stubs = stubs
             always, keep = [], []
+            plant = u.machine = Machine(u, machine) if closed else None
+            log = Timeline(u)
+            res.log = log.lines
 
             def expr(s, ln):
                 try:
@@ -885,7 +893,10 @@ def run_tests(plc, text, seed=None):
                 t, e = expr(target, ln), expr(v, ln)
                 if not isinstance(t, Ref):
                     raise SimError(f"line {ln}: can't set {target.strip()}")
-                u.sim.slot(u.frame(), t).set(u.sim.value(u.frame(), e))
+                slot = u.sim.slot(u.frame(), t)
+                slot.set(u.sim.value(u.frame(), e))
+                if plant and id_of(slot) in plant.driven:       # you hold it, the machine doesn't get it back until 'release'
+                    plant.held.add(id_of(slot))
 
             def check(e, s, ln):
                 v = u.sim.value(u.frame(), e)
@@ -893,7 +904,11 @@ def run_tests(plc, text, seed=None):
                     raise SimError(f"line {ln}: expected {s} but got {explain_values(u, e)} at t = {u.sim.now / 1000:g} s")
 
             def step(dt):
+                if plant:
+                    plant.step(dt)
                 u.scan(dt)
+                if kind == "test":
+                    log.look()
                 for ln, s, e in always:
                     v = u.sim.value(u.frame(), e)
                     if v is not True:
@@ -913,9 +928,23 @@ def run_tests(plc, text, seed=None):
             for ln, w, s in body:
                 if w == "always":
                     continue
-                if w in ("run", "scan"):
+                if w == "release":
+                    slot = u.sim.slot(u.frame(), expr(s.partition(" ")[2], ln))
+                    if plant is None or id_of(slot) not in plant.driven:
+                        raise SimError(f"line {ln}: the machine doesn't move {s.partition(' ')[2]}")
+                    plant.held.discard(id_of(slot))
+                    log.note(s)
+                elif w in ("run", "scan"):
                     n = s.lower().split()
-                    if not n or (n[0].isdigit() and (len(n) == 1 or n[1].startswith("scan"))):
+                    if n and n[0] == "until":
+                        goal, _, most = s.partition(" ")[2].partition(" max ")
+                        goal, end = goal.strip(), u.sim.now + (duration(most, ln) if most else 600000)
+                        e = expr(goal, ln)
+                        while u.sim.value(u.frame(), e) is not True:
+                            if u.sim.now >= end:
+                                raise SimError(f"line {ln}: {goal} never happened in {(duration(most, ln) if most else 600000) / 1000:g} s: {explain_values(u, e)}")
+                            step(ms)
+                    elif not n or (n[0].isdigit() and (len(n) == 1 or n[1].startswith("scan"))):
                         for _ in range(int(n[0]) if n else 1):
                             step(ms)
                     else:
@@ -925,6 +954,7 @@ def run_tests(plc, text, seed=None):
                 elif w == "expect":
                     check(expr(s, ln), s, ln)
                 else:
+                    log.note(s)
                     set_(s, ln)
             if kind == "fuzz":
                 fuzz(u, head, ms, keep, set_, step, res, seed, no)
@@ -941,7 +971,9 @@ def fuzz(u, head, ms, keep, set_, step, res, seed, no):
     scans = next((int(w) for w in words if w.isdigit()), 2000)
     rnd = random.Random(seed if seed is not None else scans * 7919 + no)
     fixed = {s.split("=")[0].strip(": ").strip('"#').lower() for _, s in keep}
-    inputs = [(n, s) for n, s in u.inputs() if n.lower() not in fixed]
+    from .machine import id_of
+    plant = getattr(u, "machine", None)
+    inputs = [(n, s) for n, s in u.inputs() if n.lower() not in fixed and not (plant and id_of(s) in plant.driven)]
     history = []
     for k in range(scans):
         for ln, s in keep:

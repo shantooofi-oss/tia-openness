@@ -61,6 +61,8 @@ def main(argv=None):
     p.add_argument("input")
     p.add_argument("tests", nargs="*", help="test files or folders (default: the ones next to the code)")
     p.add_argument("--seed", type=int, help="random seed for fuzz tests")
+    p.add_argument("--show", action="store_true", help="print what happened in every test: inputs, outputs and sequence states over time")
+    p.add_argument("--machine", help="what the machine does with the outputs, for tests that say 'machine' (default: machine.txt in the files)")
     p = cmd("play", "make a web page that runs the program: IO, screens, live ladder and SCL, why is it off")
     p.add_argument("input", nargs="+", help="an export, a job file or a folder. More files go on top, for example an SDBuild screen file")
     p.add_argument("--plc", help="which PLC, when there's more than one")
@@ -208,8 +210,12 @@ def do_check(a):
 
 # ---------- test ----------
 def do_test(a):
-    from . import sim
+    from . import page, sim
     prj = load_checked(a.input)
+    machine = next((t for k, t in prj.sources.items() if page.is_machine(k, t)), None)
+    if a.machine:
+        with open(a.machine, encoding="utf-8-sig") as f:
+            machine = f.read()
     files = []
     for t in a.tests or ([a.input] if os.path.isdir(a.input) else [os.path.dirname(os.path.abspath(a.input))]):
         if os.path.isdir(t):
@@ -228,7 +234,7 @@ def do_test(a):
         plc = next((p for p in prj.plcs.values() if unit and p.block(unit.group(1))), next(iter(prj.plcs.values())))
         out.append(os.path.basename(f))
         try:
-            results = sim.run_tests(plc, text, a.seed)
+            results = sim.run_tests(plc, text, a.seed, machine)
         except sim.SimError as e:
             out.append(f"  FAIL  {e}")
             total += 1
@@ -237,6 +243,11 @@ def do_test(a):
             total += 1
             good += r.ok
             out.append(f"  {'ok  ' if r.ok else 'FAIL'}  {r.name}" + ("" if r.ok else f"\n        {r.error}"))
+            log = getattr(r, "log", [])
+            if a.show or not r.ok and log:
+                most = 200 if a.show else 8
+                out += [f"        ... {len(log) - most} earlier changes" if a.show else "        Before that:"] if len(log) > most or not a.show else []
+                out += ["      " + x for x in log[-most:]]
     out.append(f"{good} of {total} tests passed." + ("" if good == total else " NOT READY."))
     return (0 if good == total else 1), "\n".join(out) + "\n"
 
