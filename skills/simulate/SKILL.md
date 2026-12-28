@@ -31,6 +31,8 @@ A `.plctest` with `program` and `machine` at the top (all commands: `docs/plctes
 - **One whole cycle,** start to finish, and back to idle. Then a second one.
 - **A stop in the middle** of every step that moves something. Does it stop, does it stay stopped, does it go on right?
 - **Every device that can stick:** hold its feedback (`"valveAOpen" = false`), check the fault, `release` it, reset, start again.
+- **A power loss** in the middle: which values are retained, what do the others start as? A mode that starts as "simulation" or "manual" comes back that way.
+- **A sensor that lies** without being broken: a flow meter that shows half, a level that's stuck. Does anything notice?
 - **A broken wire** on every analog input (`"levelRaw" = 32767`).
 - **What must never happen,** as a `fuzz` with `always` lines.
 

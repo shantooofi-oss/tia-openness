@@ -142,24 +142,26 @@ class Page:
                     if rate.kind not in "ir" or cond and cond.kind != "b" or self.look.out or self.look.tmp != before:
                         raise Stop("the rate has to be a number and the condition a Bool")
                     if at not in acc:
-                        acc[at] = self.p.take(Layout("l", "LReal"))
+                        acc[at] = self.p.take(Layout("l", "LReal", 2))
                     x, tag = acc[at], self.plc.tags.get(a[0].strip().strip('"').lower())
                     lo, hi = limits.get(at) or limits_of(tag.area if tag else "", L.name)
-                    code.append(f"if(Math.abs(F[{x}]-F[{at}])>1)F[{x}]=F[{at}];if(!off[{i}]{'&&(' + cond.js + ')' if cond else ''})"
-                                f"{{F[{x}]=Math.min({hi},Math.max({lo},F[{x}]{a[1]}({rate.js})*dt/1000));{number(L, at, f'F[{x}]', n)};}}")
+                    # held: the signal is broken or forced, the real level goes on behind it and comes back after
+                    code.append(f"if(held.has({at}))F[{x + 1}]=1;else if(F[{x + 1}]){{F[{x + 1}]=0;{number(L, at, f'F[{x}]', n)}}}else if(Math.abs(F[{x}]-F[{at}])>1)F[{x}]=F[{at}];"
+                                f"if(!off[{i}]{'&&(' + cond.js + ')' if cond else ''})"
+                                f"{{F[{x}]=Math.min({hi},Math.max({lo},F[{x}]{a[1]}({rate.js})*dt/1000));if(!held.has({at}))F[{at}]={number(L, at, f'F[{x}]', n).partition('=')[2]};}}")
                 else:
                     js = self.look.fit(self.look.val(self.ref(a[1])), L, n)
                     if self.look.out or self.look.tmp != before or L.kind not in "birlt" or bit is not None:
                         raise Stop(f"can't do '{ln}'")
                     if a[2]:
                         x = self.p.take(Layout("l", "LReal", 2))
-                        code.append(f"{{const v={js};if(v!==F[{x}]){{F[{x}]=v;F[{x + 1}]=now}}if(!off[{i}]&&now-F[{x + 1}]>={sim.duration(a[2], n)})F[{at}]=v;}}")
+                        code.append(f"{{const v={js};if(v!==F[{x}]){{F[{x}]=v;F[{x + 1}]=now}}if(!off[{i}]&&!held.has({at})&&now-F[{x + 1}]>={sim.duration(a[2], n)})F[{at}]=v;}}")
                     else:
-                        code.append(f"if(!off[{i}])F[{at}]={js};")
+                        code.append(f"if(!off[{i}]&&!held.has({at}))F[{at}]={js};")
                 self.rules.append({"t": ln, "on": 1, "w": [at]})
             except (Stop, ParseError, sim.SimError, AttributeError, ValueError) as e:
                 self.warn.append(f"machine file, line {n}: {e}")
-        self.rule_js = "const off=[];function machine(dt){" + "".join(code) + "}\n"
+        self.rule_js = "const off=[],held=new Set();function machine(dt){" + "".join(code) + "}\n"
 
     def guess(self):
         """Without a machine file: inputs that are normally on, and feedback that follows its output."""

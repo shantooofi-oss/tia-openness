@@ -50,7 +50,7 @@ Without it, a test has to set every feedback and level by hand. With `machine` a
 | `level rises 1400/s while valveOpen` | Goes up. `falls` goes down. The rate can be a tag |
 | `level stays 0..27648` | Its limits |
 
-An input you set in a test stays as you set it until `release`. That's how you break things: `"valveAOpen" = false` is a valve that's stuck.
+An input you set in a test stays as you set it until `release`. That's how you break things: `"valveAOpen" = false` is a valve that's stuck. A level goes on behind a broken signal, so it's right again after `release`.
 
 `tiaplc test folder --show` prints what happened: every input, output and sequence state that changed, with the time. Example: [mixing-station](../examples/mixing-station).
 

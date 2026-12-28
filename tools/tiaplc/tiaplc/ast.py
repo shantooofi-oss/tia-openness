@@ -189,11 +189,14 @@ class Block:
                 yield sec, m
 
     def find_local(self, name):
-        n = name.lower()
-        for sec, m in self.locals():
-            if m.name.lower() == n:
-                return sec, m
-        return None, None
+        count = sum(map(len, self.sections.values()))
+        known = self.__dict__.get("_known")
+        if known is None or known[0] != count:           # the simulator asks this thousands of times a scan
+            names = {}
+            for sec, m in self.locals():
+                names.setdefault(m.name.lower(), (sec, m))
+            known = self.__dict__["_known"] = (count, names)
+        return known[1].get(name.lower(), (None, None))
 
 
 def walk_stmts(stmts, conds=()):

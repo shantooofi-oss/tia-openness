@@ -154,7 +154,7 @@ function makePlc(D) {
       W = -2;
       return { log, error, calls: seen };
     },
-    machine: typeof machine === "function" ? machine : null, off: typeof off === "object" ? off : [],
+    machine: typeof machine === "function" ? machine : null, off: typeof off === "object" ? off : [], held: typeof held === "object" ? held : new Set(),
     unit: typeof unitRun === "function" ? dt => { now += dt; depth = 0; up = -1; seen = 0; Q = 0; unitRun(); } : null,
   };
   return api;

@@ -93,7 +93,7 @@ function prepare() {
     if (snaps.length > CAP) { snaps = snaps.filter((x, i) => i % 2 === 0); gap *= 2; }
   }
   while (cursor < events.length && events[cursor][0] <= n) act(events[cursor++]);
-  if (P.machine) P.machine(DT);
+  if (P.machine) { P.held.clear(); for (const a of force.keys()) P.held.add(a); P.machine(DT); }
   for (const [a, v] of force) put(a, v);
 }
 const runOnce = () => P.unit ? P.unit(DT) : P.run(DT);
@@ -870,7 +870,7 @@ function saveTest() {
   let bad = null;
   for (let i = 0; i < to && !bad; i++) {
     while (cursor < events.length && events[cursor][0] <= i) act(events[cursor++]);
-    if (P.machine) P.machine(DT);
+    if (P.machine) { P.held.clear(); for (const a of force.keys()) P.held.add(a); P.machine(DT); }
     for (const [a, v] of force) put(a, v);
     for (const [a, [nm, k]] of names) { const v = get(a, k), w = i ? was.get(a) : D.rules.some(r => r.s && r.w.includes(a)) ? undefined : P.F0[a] === first.get(a) || k === "s" ? first.get(a) : undefined; if (v !== w) { flush(); out.push(`  ${nm} = ${lit(v, k)}`); } }
     try { runOnce(); } catch (e) { bad = e.message; }

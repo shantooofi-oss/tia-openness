@@ -66,7 +66,7 @@ class Machine:
                     s = self.slot(a[0])
                     key = id_of(s)
                     lo, hi = limits.get(key) or limits_of(self.area(a[0]), s.type.name)
-                    self.rules.append(("ramp", key, s, a[1], self.expr(a[2]), self.expr(a[3]) if a[3] else None, lo, hi, level.setdefault(key, [0.0]), n))
+                    self.rules.append(("ramp", key, s, a[1], self.expr(a[2]), self.expr(a[3]) if a[3] else None, lo, hi, level.setdefault(key, [0.0, False]), n))
                 elif kind == "follow":
                     s = self.slot(a[0])
                     self.rules.append(("follow", id_of(s), s, self.expr(a[1]), sim.duration(a[2], n) if a[2] else None, [sim.coerce(0, s.type) if s.type.name.upper() != "BOOL" else False, 0], n))
@@ -115,13 +115,20 @@ class Machine:
                         s.set(v)
                 else:
                     _, key, s, sign, rate, cond, lo, hi, mem, n = r
-                    if abs(mem[0] - s.get()) > 1:
+                    held = key in self.held         # a broken or forced signal: the real level goes on behind it and comes back after
+                    if held:
+                        mem[1] = True
+                    elif mem[1]:
+                        mem[1] = False
+                        s.set(mem[0] if s.type.name.upper() in ("REAL", "LREAL") else round(mem[0]))
+                    elif abs(mem[0] - s.get()) > 1:
                         mem[0] = float(s.get())
-                    if key in self.held or cond is not None and not self.value(cond):
+                    if cond is not None and not self.value(cond):
                         continue
                     d = self.value(rate) * dt / 1000
                     mem[0] = min(hi, max(lo, mem[0] + d if sign == "+" else mem[0] - d))
-                    s.set(mem[0] if s.type.name.upper() in ("REAL", "LREAL") else round(mem[0]))
+                    if not held:
+                        s.set(mem[0] if s.type.name.upper() in ("REAL", "LREAL") else round(mem[0]))
             except sim.SimError as x:
                 raise sim.SimError(f"machine file, line {n}: {x}") from None
 

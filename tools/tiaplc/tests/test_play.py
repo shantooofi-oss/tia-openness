@@ -75,15 +75,17 @@ class SideBySide(unittest.TestCase):
         steps, want = [], []
         for k in range(900):
             sets = {"startPb": k % 200 in (5, 6), "safetyOk": not 450 < k < 460}
-            for n, v in sets.items():
+            broken = {"tankLevelRaw": 32767} if 90 < k < 100 else {"valveBOpen": False} if 700 < k < 730 else {}
+            for n, v in {**sets, **broken}.items():
                 u.sim.tags[n.lower()] = v
+            plant.held = {machine.id_of(plant.slot(n)) for n in broken}
             plant.step(100)
             u.scan(100)
-            steps.append([[tags[n.lower()], int(v)] for n, v in sets.items()])
+            steps.append([[[tags[n.lower()], int(v)] for n, v in x.items()] for x in (sets, broken)])
             want.append([int(u.sim.tags[n]) for n in tags])
         code = js + f"""
 const p = makePlc({json.dumps(data)}), out = [];
-for (const s of {json.dumps(steps)}) {{ for (const [a, v] of s) p.F[a] = v; p.machine(100); p.run(100); out.push({json.dumps(list(tags.values()))}.map(a => p.F[a])); }}
+for (const s of {json.dumps(steps)}) {{ for (const [a, v] of s[0].concat(s[1])) p.F[a] = v; p.held.clear(); for (const [a] of s[1]) p.held.add(a); p.machine(100); p.run(100); out.push({json.dumps(list(tags.values()))}.map(a => p.F[a])); }}
 console.log(JSON.stringify(out));"""
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "x.js"), "w", encoding="utf-8") as f:
@@ -126,6 +128,11 @@ class ClosedLoop(unittest.TestCase):
         text = 'program\nmachine\ntest "x"\n "i" = true\n "f" = false\n run 1s\n expect "q" and not "f"\n release "f"\n run until "f" max 1s\n run until not "q" max 1s\n'
         r = sim.run_tests(prj.plcs["P"], text, machine="f = q")[0]
         self.assertIn('not "q" never happened in 1 s', r.error)
+
+    def test_a_broken_level_wire_doesnt_lose_the_level(self):
+        prj = small('ORGANIZATION_BLOCK "Main" BEGIN "q" := TRUE; END_ORGANIZATION_BLOCK', "T | q | Bool | %Q0.0\nT | w | Int | %IW2\n")
+        text = 'program\nmachine\ntest "x"\n run 1s\n "w" = 32767\n run 1s\n expect "w" = 32767\n release "w"\n run 1 scan\n expect "w" > 190 and "w" < 215\n'
+        self.assertIsNone(sim.run_tests(prj.plcs["P"], text, machine="w rises 100/s while q")[0].error)
 
     def test_machine_mistakes_are_named(self):
         prj = small('ORGANIZATION_BLOCK "Main" BEGIN ; END_ORGANIZATION_BLOCK', "T | q | Bool | %Q0.0\n")

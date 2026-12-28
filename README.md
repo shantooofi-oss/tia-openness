@@ -114,7 +114,7 @@ docs/                        your guidelines, list of checks, how to write tests
 | SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. New data types and constants ran on 2026-12-28. Not tried yet: replacing blocks in folders or data types, more than one PLC. Use `--dry` first |
 | SDBuild `cards` | Ran in TIA V21 (2026-12-23): 8 cards in free slots with the right addresses. 4-20 mA had to be set by hand |
 | tiaplc | Tested on a real export, real TIA ladder and FBD files, and a planted bug for every check |
-| Simulated machine | New (2026-12-28). Runs the mixing station through whole batches and faults. Not used on a real job, and not compared with PLCSIM or a real CPU yet |
+| Simulated machine | New (2026-12-28). Ran the mixing station and a practice plant with 30 tanks through whole batches and faults, and found real mistakes in the second one. Not used on a real job, and not compared with PLCSIM or a real CPU yet |
 | Optional page to click through a program | Same results as the simulator on the templates, the mixing station and 1,400 random programs. Tried in Chrome |
 | Mixing station demo | Passes the check and its tests in the simulator. Not compiled in TIA yet |
 | IO list | New (2026-12-28). The IO cards in the parts list went into a TIA V21 project. The steps haven't been used on a real job's list yet |
