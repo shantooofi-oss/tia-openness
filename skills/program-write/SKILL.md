@@ -103,3 +103,7 @@ Change only what was asked. If you see something else that's wrong, mention it, 
 ## 7. Hand over
 
 Short: what the blocks do, what you assumed, what was tested in the simulator, what still has to be tested on the machine (real IO, direction of rotation, timing, all interlocks), and anything unproven. The simulator doesn't know their wiring. End with the disclaimer from `AGENTS.md`.
+
+**Then ask once: "Do you want a manual for the customer too?"** Only when it's a whole machine that has run in the simulator, not for a single block or a small change. If yes, follow `skills/manual/SKILL.md`. You already have `machine.txt`, the runs and what the machine does, so most of it is there.
+
+If there's already a manual and you change the program, say that the manual is out of date and offer to make it again. The tool shows what doesn't match any more.
