@@ -252,6 +252,8 @@ def do_pack(a):
         elif "tags.txt" in files:
             out.append((f"{folder}/tags.txt", files["tags.txt"]))
             done.add("tags.txt")
+        if f"{plc.name}/constants.txt" in files:
+            out.append((f"{folder}/constants.txt", files[f"{plc.name}/constants.txt"]))
         homes = {}
         for b in list(plc.types.values()) + plc.ordered():
             homes.setdefault(b.path, []).append(b)

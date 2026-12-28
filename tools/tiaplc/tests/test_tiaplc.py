@@ -443,6 +443,24 @@ class Cli(unittest.TestCase):
             with open(os.path.join(REPO, p), encoding="utf-8-sig") as f:
                 self.assertIn(DISCLAIMER, re.sub(r'"\s*\+\s*"', "", f.read()), p)
 
+    def test_user_constants(self):
+        code = ('DATA_BLOCK "TankData"\nVAR\n levels : Array[0.."TANK_LAST"] of Int;\nEND_VAR\nBEGIN\nlevels[3] := 7;\nEND_DATA_BLOCK\n'
+                'FUNCTION_BLOCK "Unit"\nVAR_OUTPUT\n last : Int;\nEND_VAR\nBEGIN\n // last tank\n #last := "TANK_LAST";\nEND_FUNCTION_BLOCK\n')
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "PLC_1"))
+            for name, text in (("a.scl", code), ("tags.txt", ""), ("a.plctest", 'unit Unit\ntest "t"\n run 1 scan\n expect last = 3 and "TankData".levels[3] = 7\n')):
+                with open(os.path.join(d, "PLC_1", name), "w") as f:
+                    f.write(text)
+            self.assertIn('Array end "TANK_LAST"', self.go("check", d)[1])
+            with open(os.path.join(d, "PLC_1", "constants.txt"), "w") as f:
+                f.write("Sizes | TANK_LAST | Int | 3\n")
+            self.assertNotIn("TANK_LAST", self.go("check", d)[1])
+            self.assertEqual(self.go("test", d)[0], 0)
+            job = os.path.join(d, "job.txt")
+            self.go("pack", d, "-o", job)
+            with open(job) as f:
+                self.assertIn("@@@ PLC_1/constants.txt", f.read())
+
     def test_packed_job_is_the_same_program(self):
         with tempfile.TemporaryDirectory() as d:
             job = os.path.join(d, "job.txt")

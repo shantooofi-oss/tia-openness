@@ -255,6 +255,8 @@ def c_declared(ctx):
                     ctx.add("SYN-02", a.where(), f"{ref_text(a.ref)}: '{bad}' doesn't exist there.", "Fix the member name, or add it to the type.")
         elif a.scope == "G" and root not in seen:
             db = plc.block(root)
+            if root in plc.constants and db is None and root not in plc.tags:
+                continue
             if root not in plc.tags and db is None:
                 seen.add(root)
                 if "~" in root or a.kind == "raw":
@@ -277,6 +279,11 @@ def c_declared(ctx):
         for m in list(b.members) + [m for _, m in b.locals()]:
             for t in deep_types(m.type):
                 n = t.name.lower()
+                for _, hi in t.dims if t.kind == "array" else []:
+                    if isinstance(hi, Ref) and hi.scope == "G" and hi.name.lower() not in plc.constants and hi.name.lower() not in done:
+                        done.add(hi.name.lower())
+                        ctx.add("SYN-02", f"{b.name} / {m.name}", f'Array end "{hi.name}" isn\'t a constant in these files.',
+                                "Add it to constants.txt: Table | Name | Int | Value. If it's already a user constant in TIA, ignore this.", "Likely", "Major")
                 if t.kind == "named" and n not in plc.types and not (plc.block(n) and plc.block(n).kind == "FB") and n not in done:
                     done.add(n)
                     ctx.add("SYN-02", f"{b.name} / {m.name}", f'Data type "{t.name}" isn\'t in these files.',

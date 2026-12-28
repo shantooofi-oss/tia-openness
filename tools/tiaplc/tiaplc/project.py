@@ -37,6 +37,7 @@ class Plc:
         self.blocks = {}             # lower name -> Block
         self.types = {}              # lower name -> Block (UDT)
         self.tags = {}               # lower name -> Tag
+        self.constants = {}          # lower name -> value expression (user constants, constants.txt)
         self.duplicates = []         # names declared twice
         self.missing_tags_file = True
 
@@ -156,6 +157,8 @@ def load(path):
             load_source(prj, rel, files, top or "PLC")
         elif len(parts) == 2 and parts[1].lower() == "tags.txt":
             load_tags(prj, top, files[rel])
+        elif len(parts) == 2 and parts[1].lower() == "constants.txt":
+            load_constants(prj, top, files[rel])
         elif rel not in ("hardware.txt", "export_log.txt", "project_info.txt") and ext == ".txt":
             prj.extra[rel] = files[rel]
     for plc in prj.plcs.values():
@@ -183,6 +186,16 @@ def load_tags(prj, plc_name, text):
         c = [x.strip() for x in line.split("|")]
         if len(c) >= 4:
             plc.tags[c[1].lower()] = Tag(*c[:4])
+
+
+def load_constants(prj, plc_name, text):
+    """PLC user constants: Table | Name | DataType | Value"""
+    plc = plc_of(prj, plc_name)
+    for line in text.splitlines():
+        c = [x.strip() for x in line.split("|")]
+        if len(c) >= 4 and not line.startswith("#"):
+            v = Parser(c[3]).expr()
+            plc.constants[c[1].lower()] = v
 
 
 def load_source(prj, rel, files, plc_name):

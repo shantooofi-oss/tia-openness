@@ -105,7 +105,8 @@ docs/                        your guidelines, list of checks, how to write tests
 | TiaExport 0.3 | CPU settings, module channels and HMI bindings ran in TIA V21 (2026-12-23). Software units, screen groups and HMI alarms are only tested against the mock |
 | `export.cmd` | Tested in a Windows emulator with a stand-in for the tool: first run, update, errors, folders with spaces. Not run on a real PC with TIA yet |
 | SDBuild `build`, `export`, `hmi` | Ran in TIA V21. The newest `build` made the template project on 2026-12-23 |
-| SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. Not tried yet: blocks in folders, data types, more than one PLC. Use `--dry` first |
+| SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. New data types and constants ran on 2026-12-28. Not tried yet: replacing blocks in folders or data types, more than one PLC. Use `--dry` first |
+| SDBuild `cards` | Ran in TIA V21 (2026-12-23): 8 cards in free slots with the right addresses. 4-20 mA had to be set by hand |
 | tiaplc | Tested on a real export, real TIA ladder and FBD files, and a planted bug for every check |
 | Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |
 | Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). Not run on a machine |

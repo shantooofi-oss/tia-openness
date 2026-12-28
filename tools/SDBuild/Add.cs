@@ -115,6 +115,14 @@ static partial class Program
                     stop.Add($"Tag {name} is {tag.DataTypeName} {tag.LogicalAddress} in the project but {type} {address} in the job.");
             }
         }
+        foreach (var (plc, dir) in work)
+            foreach (var (_, name, _, value) in ReadConstants(dir))
+            {
+                object c = null;
+                try { c = FindConstant(plc, name); } catch (Exception ex) { Console.WriteLine("  constants can't be read: " + Unwrap(ex).Message); break; }
+                if (c == null) { Console.WriteLine($"  NEW      const {name} = {value}"); fresh++; }
+                else if (!Same(Get(c, "Value") as string, value)) stop.Add($"Constant {name} is {Get(c, "Value")} in the project but {value} in the job.");
+            }
         var old = oldBlocks.Count + oldTypes.Count;
         if (old > 0 && !replace) stop.Add($"{old} name(s) already exist. Rename them in the job, or run again with --replace.");
         if (stop.Count > 0)
@@ -145,8 +153,9 @@ static partial class Program
         {
             Console.WriteLine($"Adding to {plc.Name}...");
             ImportNewTags(plc, Path.Combine(dir, "tags.txt"));
-            fails += ImportScl(plc, dir);
-            fails += ImportAll(plc, dir);
+            var from = ImportConstants(plc, dir);
+            fails += ImportScl(plc, from);
+            fails += ImportAll(plc, from);
             errors += CompileAndReport(plc);
         }
         Console.WriteLine();

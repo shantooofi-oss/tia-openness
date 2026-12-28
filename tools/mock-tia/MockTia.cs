@@ -3,7 +3,7 @@
 // backed up, refused). It does NOT prove that the real TIA accepts a call. Only a run in TIA does that.
 //
 // Set MOCK_TIA to choose the situation: "" normal, "two" two projects open, "none" no project open,
-// "nobackup" exports fail, "failsafe" MotorControl is a fail-safe block.
+// "nobackup" exports fail, "failsafe" MotorControl is a fail-safe block, "noconst" constants are refused, "fulladdr" addresses don't change.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -50,7 +50,7 @@ namespace Siemens.Engineering
         public TiaPortal(TiaPortalMode m) { }
         internal TiaPortal(Project p) { if (p != null) Projects.L.Add(p); }
         public ProjectComposition Projects { get; } = new ProjectComposition();
-        public object HardwareCatalog => null;
+        public HW.HardwareCatalog HardwareCatalog { get; } = new HW.HardwareCatalog();
         public static IList<TiaPortalProcess> GetProcesses()
         {
             var s = Environment.GetEnvironmentVariable("MOCK_TIA") ?? "";
@@ -96,7 +96,8 @@ namespace Siemens.Engineering
             var ai = new DeviceItem { Name = "AI 2xU_1", TypeIdentifier = "OrderNumber:6ES7 134-6FB00-0BA1/V1.0", PositionNumber = 2 };
             var ch = new Channel { Number = 0, Type = ChannelType.Analog, IoType = ChannelIoType.Input }; ch.A["OperatingRange"] = 11; ch.A["OperatingType"] = 1;
             ai.Channels.L.Add(ch);
-            var d = new Device { Name = "Station_1" }; d.DeviceItems.L.Add(cpu); d.DeviceItems.L.Add(ai);
+            var rail = new DeviceItem { Name = "Rail_0" }; rail.DeviceItems.L.Add(cpu); rail.DeviceItems.L.Add(ai);
+            var d = new Device { Name = "Station_1" }; d.DeviceItems.L.Add(rail);
             p.Devices.L.Add(d);
             var hd = new Device { Name = "HMI_1" }; var hi = new DeviceItem { Name = "HMI_1", TypeIdentifier = "OrderNumber:6AV2 128-3KB06-0AXx" };
             hi.Services[typeof(HW.Features.SoftwareContainer)] = new HW.Features.SoftwareContainer { Software = new HmiUnified.HmiSoftware() };
@@ -107,18 +108,73 @@ namespace Siemens.Engineering
 }
 namespace Siemens.Engineering.HmiUnified
 {
+    using UI;
     public class HmiSoftware : SW.Software
     {
         public new string Name => "HMI_RT_1";
-        public List<Thing> Connections { get; } = new List<Thing> { new Thing("HMI_Connection_1") };
-        public List<Thing> Tags { get; } = new List<Thing> { new Thing("Start") };
-        public List<Screen> Screens { get; } = new List<Screen> { new Screen("Main") };
+        public Comp<Thing> Connections { get; } = new Comp<Thing> { L = { new Thing("HMI_Connection_1") } };
+        public Tags Tags { get; } = new Tags { L = { new Tag("Start") } };
+        public Screens Screens { get; } = new Screens { L = { new Screen("Main") } };
         public List<Group> ScreenGroups { get; } = new List<Group> { new Group() };
         public List<Thing> DiscreteAlarms { get; } = new List<Thing> { new Thing("Alarm_1") };
+        public Settings RuntimeSettings { get; } = new Settings();
     }
+    public class Settings { public string StartScreen { get; set; } }
     public class Thing { public Thing(string n) { Name = n; } public string Name { get; } }
-    public class Screen : Thing { public Screen(string n) : base(n) { } public List<Thing> ScreenItems { get; } = new List<Thing> { new Thing("Btn") }; public int Width => 1280; }
+    public class Tag : Thing { public Tag(string n) : base(n) { } public string Connection { get; set; } public string PlcTag { get; set; } }
+    public class Tags : Comp<Tag> { public Tag Create(string n, string table) { var t = new Tag(n); L.Add(t); return t; } }
+    public class Screens : Comp<Screen> { public Screen Create(string n) { var s = new Screen(n, false); L.Add(s); return s; } }
+    public class Screen : Thing
+    {
+        public Screen(string n, bool full = true) : base(n) { if (full) ScreenItems.L.Add(new Item("Btn", ScreenItems)); }
+        public Items ScreenItems { get; } = new Items(); public uint Width { get; set; } = 1280; public uint Height { get; set; } = 800;
+    }
     public class Group { public List<Screen> Screens { get; } = new List<Screen> { new Screen("InGroup") }; public List<Group> Groups { get; } = new List<Group>(); }
+}
+namespace Siemens.Engineering.HmiUnified.UI
+{
+    public class Items : Comp<Item>
+    {
+        public T Create<T>(string n) where T : Item { if (Find(n) != null) throw new Exception(n + " is there already"); var i = (T)Activator.CreateInstance(typeof(T), n, this); L.Add(i); return i; }
+    }
+    public class Item : Thing
+    {
+        readonly Items home; public Item(string n, Items h) : base(n) { home = h; } public void Delete() => home.L.Remove(this);
+        public int Left { get; set; } public int Top { get; set; } public uint Width { get; set; } public uint Height { get; set; } public bool Visible { get; set; } = true;
+        public Dyns Dynamizations { get; } = new Dyns();
+    }
+    public class Font { public float Size { get; set; } public FontWeight Weight { get; set; } }
+    public enum FontWeight { Normal, Bold }
+    public class TextItem { public string Text { get; set; } }
+    public class MultiText { public List<TextItem> Items { get; } = new List<TextItem> { new TextItem() }; }
+    public enum TapEvent { Tapped, Down }
+    public class Script { public string ScriptCode { get; set; } }
+    public class Handler { public TapEvent E; public Script Script { get; } = new Script(); }
+    public class Handlers { readonly List<Handler> l = new List<Handler>(); public Handler Find(TapEvent e) => l.FirstOrDefault(x => x.E == e); public Handler Create(TapEvent e) { var h = new Handler { E = e }; l.Add(h); return h; } }
+    // Like in TIA, only properties the item really has can get a dynamization
+    public class Dyns
+    {
+        public List<TagDynamization> L = new List<TagDynamization>();
+        public TagDynamization Find(string p) => L.FirstOrDefault(x => x.P == p);
+        public T Create<T>(string p) where T : TagDynamization, new() { var d = new T { P = p, Home = this }; L.Add(d); return d; }
+    }
+    public class TagDynamization { internal string P; internal Dyns Home; public string Tag { get; set; } public Converter ValueConverter { get; } = new Converter(); public void Delete() => Home.L.Remove(this); }
+    public class Converter { public Table MappingTable { get; } = new Table(); }
+    public enum ConditionType { None, Range } public enum RangeType { Single, Range }
+    public class Table { public ConditionType ConditionType { get; set; } public Entries Entries { get; } = new Entries(); }
+    public class Entries { public List<MappingTableEntryRange> L = new List<MappingTableEntryRange>(); public T Create<T>() where T : MappingTableEntryRange, new() { var e = new T(); L.Add(e); return e; } }
+    public class MappingTableEntryRange { public RangeType RangeType { get; set; } public object From { get; set; } public object To { get; set; } public object Value { get; set; } public object AlternateValue { get; set; } }
+}
+namespace Siemens.Engineering.HmiUnified.UI.Widgets
+{
+    public class HmiButton : Item { public HmiButton(string n, Items h) : base(n, h) { } public MultiText Text { get; } = new MultiText(); public Font Font { get; } = new Font(); public Handlers EventHandlers { get; } = new Handlers(); public System.Drawing.Color BackColor { get; set; } public System.Drawing.Color ForeColor { get; set; } public byte BorderWidth { get; set; } }
+    public class HmiIOField : Item { public HmiIOField(string n, Items h) : base(n, h) { } public Font Font { get; } = new Font(); }
+}
+namespace Siemens.Engineering.HmiUnified.UI.Shapes
+{
+    public class HmiText : Item { public HmiText(string n, Items h) : base(n, h) { } public MultiText Text { get; } = new MultiText(); public Font Font { get; } = new Font(); public System.Drawing.Color ForeColor { get; set; } }
+    public class Corners { public ushort TopLeftRadius { get; set; } public ushort TopRightRadius { get; set; } public ushort BottomLeftRadius { get; set; } public ushort BottomRightRadius { get; set; } }
+    public class HmiRectangle : Item { public HmiRectangle(string n, Items h) : base(n, h) { } public System.Drawing.Color BackColor { get; set; } public byte BorderWidth { get; set; } public Corners Corners { get; } = new Corners(); }
 }
 namespace Siemens.Engineering.Compiler
 {
@@ -144,7 +200,26 @@ namespace Siemens.Engineering.HW
             return d;
         }
     }
-    public class DeviceItem : Obj { public string Name { get; set; } public string TypeIdentifier { get; set; } public int PositionNumber { get; set; } public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition(); public Comp<Channel> Channels { get; } = new Comp<Channel>(); }
+    public enum AddressIoType { None, Input, Output, Substitute, Diagnosis }
+    public class Address { int start; public AddressIoType IoType { get; internal set; } public int StartAddress { get => start; set { if (Environment.GetEnvironmentVariable("MOCK_TIA") != "fulladdr") start = value; } } }
+    public class CatalogEntry { public string TypeIdentifier { get; set; } }
+    public class HardwareCatalog
+    {
+        public IList<CatalogEntry> Find(string s) => new[] { "521-1BL00-0AB0/V2.0", "521-1BL00-0AB0/V2.10", "521-1BL00-0AB0/V2.2", "522-1BL01-0AB0/V1.1", "531-7MH00-0AB0/V1.0" }
+            .Select(x => "OrderNumber:6ES7 " + x).Where(x => x.Contains(s)).Select(x => new CatalogEntry { TypeIdentifier = x }).ToList();
+    }
+    public class DeviceItem : Obj { public string Name { get; set; } public string TypeIdentifier { get; set; } public int PositionNumber { get; set; } public DeviceItemComposition DeviceItems { get; } = new DeviceItemComposition(); public Comp<Channel> Channels { get; } = new Comp<Channel>(); public Comp<Address> Addresses { get; } = new Comp<Address>();
+        // Only the rack takes cards, one per slot
+        public bool CanPlugNew(string t, string n, int slot) => Name.StartsWith("Rail") ? !DeviceItems.Any(x => x.PositionNumber == slot) : throw new Exception("no plug locations");
+        public DeviceItem PlugNew(string t, string n, int slot)
+        {
+            if (!CanPlugNew(t, n, slot)) throw new Exception("slot is taken");
+            var card = new DeviceItem { Name = n, TypeIdentifier = t, PositionNumber = slot }; var below = new DeviceItem { Name = n }; card.DeviceItems.L.Add(below);
+            below.Addresses.L.Add(new Address { IoType = t.Contains(" 522-") ? AddressIoType.Output : AddressIoType.Input });
+            if (t.Contains(" 531-")) { var ch = new Channel { Type = ChannelType.Analog }; ch.A["OperatingType"] = 1; ch.A["OperatingRange"] = 11; below.Channels.L.Add(ch); }
+            DeviceItems.L.Add(card); return card;
+        }
+    }
     public class DeviceItemComposition : Comp<DeviceItem> { }
     public class DeviceUserGroup : Obj { public DeviceComposition Devices { get; } = new DeviceComposition(); public Comp<DeviceUserGroup> Groups { get; } = new Comp<DeviceUserGroup>(); }
     public class Subnet { }
@@ -230,7 +305,16 @@ namespace Siemens.Engineering.SW.Tags
 {
     public class PlcTag { public string Name { get; set; } public string DataTypeName { get; set; } public string LogicalAddress { get; set; } }
     public class PlcTagComposition : Comp<PlcTag> { public PlcTag Create(string n, string t, string a) { var x = new PlcTag { Name = n, DataTypeName = t, LogicalAddress = a }; L.Add(x); return x; } }
-    public class PlcTagTable { public string Name { get; set; } public PlcTagComposition Tags { get; } = new PlcTagComposition(); }
+    public class PlcUserConstant { public string Name { get; set; } public string DataTypeName { get; set; } public string Value { get; set; } }
+    public class PlcUserConstantComposition : Comp<PlcUserConstant>
+    {
+        public PlcUserConstant Create(string n, string t, string v)
+        {
+            if (Environment.GetEnvironmentVariable("MOCK_TIA") == "noconst") throw new Exception("not allowed here");
+            var x = new PlcUserConstant { Name = n, DataTypeName = t, Value = v }; L.Add(x); Console.WriteLine($"[mock] const {n} = {v}"); return x;
+        }
+    }
+    public class PlcTagTable { public string Name { get; set; } public PlcTagComposition Tags { get; } = new PlcTagComposition(); public PlcUserConstantComposition UserConstants { get; } = new PlcUserConstantComposition(); }
     public class PlcTagTableComposition : Comp<PlcTagTable> { public PlcTagTable Create(string n) { var x = new PlcTagTable { Name = n }; L.Add(x); return x; } }
     public class PlcTagTableGroup : Obj { public PlcTagTableComposition TagTables { get; } = new PlcTagTableComposition(); public Comp<PlcTagTableUserGroup> Groups { get; } = new Comp<PlcTagTableUserGroup>(); }
     public class PlcTagTableUserGroup : PlcTagTableGroup { public string Name { get; set; } }

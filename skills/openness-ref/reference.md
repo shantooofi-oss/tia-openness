@@ -150,6 +150,7 @@ The access level isn't an attribute: `cpuItem.GetService<PlcAccessLevelProvider>
 - **Two-port panel:** the code takes the first node (X1). X2 gets a default IP in X1's subnet, which fails the HMI compile. Set X2 to another subnet (e.g. 192.168.1.20). Done by hand so far.
 - **Interface HW IDs** (system constants of type `Hw_Interface`, 1212FC G2): `Local~PROFINET_interface_1` = 64, `~Port_1` = 65, `~Port_2` = 66.
 - **Access rights:** an Openness-created project skips TIA's security wizard, so no user has PLC rights and the download is refused. By hand: Security settings → Users and roles → role PLC_FullAccess with "Full access including fail-safe" for the PLC → enable Anonymous and assign the role. Not automated yet.
+- **Hardware compile, 3 errors about security** (access level without a password, no password for confidential PLC configuration data, no PLC communication certificate): same cause, seen on a CPU 1512C-1 PN with FW V2.9. By hand: PLC properties → Protection & Security. Set a password for the confidential data and for the access level, or on a test rack only: turn the protection off and pick full access.
 - **Software compile isn't enough:** a PLC software compile with 0 errors can still fail at download, because the download also compiles hardware.
 - **IO stations:** use IM 155-6 PN **ST** (not BA) when you need more modules. The BA runs out of slots ("not possible to insert a server module").
 
@@ -417,6 +418,8 @@ button | Name | L | T | W | H | Text | Click [| FontSize]
 text   | Name | L | T | W | H | Text [| FontSize]
 label  | Name | L | T | W | H | Tag [| FontSize]        text shown from a String tag
 field  | Name | L | T | W | H | Tag [| FontSize]        IO field showing a tag
+rect   | Name | L | T | W | H | #RRGGBB [| corner radius]   rectangle
+start  | <screen name>                                 screen the panel opens with
 dyn    | Name | Property | Tag [| a..b=v ; c..d=v]     tag dynamization, optional ranges (#RRGGBB, true/false, numbers)
 set    | Name | Property.Path | Value                   set any property (enums by name)
 ```
@@ -439,8 +442,9 @@ Default tag table | startPb | Bool | %I0.0
 ...
 ```
 
-- `hardware.txt`: `Device | Item | TypeIdentifier [| IP]`, one line per CPU. Devices with an IP join subnet `PN_1`. The rail line (6ES7 590) is skipped. Extra modules aren't supported yet.
+- `hardware.txt`: `Device | Item | TypeIdentifier [| IP]`, one line per CPU. Devices with an IP join subnet `PN_1`. The rail line (6ES7 590) is skipped. IO cards: `SDBuild cards` (ran in TIA V21: slots and addresses OK, 4-20 mA is by hand when the channels are "From template").
 - `<PLC>/tags.txt`: `Table | Name | DataType | Address` (SD has no tag tables in V21).
+- `<PLC>/constants.txt` (optional): `Table | Name | DataType | Value`. PLC user constants, made before the blocks, for array ends like `Array[0.."TANK_LAST"]`. Uses `tagTable.UserConstants.Create(name, type, value)`. Ran in TIA V21.
 - UDT syntax that compiles: `TYPE "UDT_Pump" : STRUCT ... END_STRUCT; END_TYPE`.
 - Every `.scl` in a PLC folder is added as an external source and generated before the SD blocks are imported.
 

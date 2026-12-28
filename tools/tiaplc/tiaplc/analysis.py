@@ -132,6 +132,8 @@ class Analysis:
         else:
             tag = plc.tags.get(r.name.lower())
             db = plc.block(r.name)
+            if not tag and not db and not parts and r.name.lower() in plc.constants:
+                return Type("simple", getattr(plc.constants[r.name.lower()], "type", "Int"))
             if tag:
                 n = tag.type.strip('"')
                 t = Type("named" if n.lower() in plc.types else "simple", n)
@@ -231,6 +233,8 @@ class Analysis:
             sec, m = block.find_local(e.name)
             if sec == "constant":
                 return self.constant(block, m.init)
+        if isinstance(e, Ref) and e.scope == "G" and not e.parts and e.name.lower() in self.plc.constants:
+            return self.constant(block, self.plc.constants[e.name.lower()])
         return None
 
     # ---------- calls ----------

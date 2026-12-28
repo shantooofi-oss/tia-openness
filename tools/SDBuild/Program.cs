@@ -36,6 +36,7 @@ using Siemens.Engineering.SW.Types;
 //   hardware.txt          Device | Item | TypeIdentifier [| IP]   one line per CPU. CPUs with an IP all join subnet PN_1
 //   <PlcName>\tags.txt    Table | Name | DataType | Address      PLC tags (SD has no tag tables in V21)
 //   <PlcName>\*.s7dcl     UDTs (TYPE) and blocks (+ .s7res for titles/comments)
+//   <PlcName>\constants.txt   Table | Name | DataType | Value   PLC user constants (optional), see Extras.cs
 //   <PlcName>\*.scl       SCL external sources -> blocks generated from them (done before the .s7dcl imports)
 //
 // Folders (under the current user's profile):
@@ -80,6 +81,13 @@ static partial class Program
                     if (files.Length != 1 || flags.Any(f => f != "--dry" && f != "--replace")) { Usage(); return 1; }
                     return Add(files[0], flags.Contains("--replace"), flags.Contains("--dry"));
                 }
+                case "cards":
+                {
+                    var files = args.Skip(1).Where(a => !a.StartsWith("--")).ToArray();
+                    var flags = args.Skip(1).Where(a => a.StartsWith("--")).Select(a => a.ToLower()).ToArray();
+                    if (files.Length != 1 || flags.Any(f => f != "--dry")) { Usage(); return 1; }
+                    return Cards(files[0], flags.Contains("--dry"));
+                }
                 case "probe": return Probe(args.Length > 1 ? args[1] : "Document");
                 case "catalog": return Catalog(args.Skip(1).ToArray());
                 case "hmi":
@@ -101,6 +109,7 @@ static partial class Program
         Console.WriteLine("  build <job file|folder> create a new project from a job: hardware, network, tags, UDTs, blocks, compile, save");
         Console.WriteLine("  add <job> [--dry]       put a job's blocks, types and tags into the open project. Doesn't save");
         Console.WriteLine("      [--replace]         ...and overwrite blocks that already exist (backed up first)");
+        Console.WriteLine("  cards <file> [--dry]    add IO cards to the CPU rack in the open project. Doesn't save");
         Console.WriteLine("  probe [word]            list every Openness method whose name contains word (default: Document)");
         Console.WriteLine("  catalog <text> [text..] search TIA's hardware catalog, print every match with its TypeIdentifier");
         Console.WriteLine("  hmi <spec file>         build Unified HMI tags + screen items in the open project from a spec file");
@@ -341,8 +350,9 @@ static partial class Program
                 Console.WriteLine($"PLC {plc.Name} from {plcDir}");
                 PrintInterfaceConstants(plc);
                 ImportTags(plc, Path.Combine(plcDir, "tags.txt"));
-                errors += ImportScl(plc, plcDir);
-                errors += ImportAll(plc, plcDir);
+                var from = ImportConstants(plc, plcDir);
+                errors += ImportScl(plc, from);
+                errors += ImportAll(plc, from);
             }
             else Console.WriteLine($"No folder {plcDir} - {plc.Name} gets no blocks");
             errors += CompileAndReport(plc);
@@ -593,6 +603,8 @@ static partial class Program
     //   text   | Name | L | T | W | H | Text [| FontSize]
     //   label  | Name | L | T | W | H | Tag [| FontSize]      text shown from a (String) tag
     //   field  | Name | L | T | W | H | Tag [| FontSize]      IO field showing a tag (ProcessValue)
+    //   rect   | Name | L | T | W | H | #RRGGBB [| corner radius]                rectangle: panels, tanks, lamps
+    //   start  | <screen name>              screen the panel opens with
     //   dyn    | Name | Property | Tag [| a..b=v ; c..d=v]   tag dynamization, optional range table (#RRGGBB, true/false, numbers)
     //   set    | Name | Property.Path | Value                 set any property (enums by name)
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -616,11 +628,13 @@ static partial class Program
             if (conns.Count == 0) { Console.WriteLine("Create an HMI connection between the HMI and the PLC in TIA (Network view > Connections > HMI connection), Ctrl+S, then rerun."); return 1; }
         }
         object items = null;
+        bool noCorners = false;
         int ok = 0, fail = 0, n = 0;
 
         foreach (var raw in allLines)
         {
             n++;
+            if (n % 100 == 0) Console.WriteLine($"  line {n} of {allLines.Length}...");
             var line = raw.Trim();
             if (line == "" || line.StartsWith("#")) continue;
             var p = line.Split('|').Select(x => x.Trim()).ToArray();
@@ -663,6 +677,19 @@ static partial class Program
                         }
                         if (F(8) != "") SetPath(item, "Font.Size", ParseValue(F(8)));
                         break;
+                    case "rect":
+                        item = NewItem(items, "Siemens.Engineering.HmiUnified.UI.Shapes.HmiRectangle", prefix + F(1), p);
+                        SetPath(item, "BackColor", ParseValue(F(6)));
+                        SetPath(item, "BorderWidth", 0);
+                        // Round corners are only looks: without them the rectangle still has to work
+                        if (F(7) != "")
+                            try { foreach (var c in new[] { "TopLeft", "TopRight", "BottomLeft", "BottomRight" }) SetPath(item, $"Corners.{c}Radius", ParseValue(F(7))); }
+                            catch (Exception ex) { if (!noCorners) Console.WriteLine("  Square corners: " + Unwrap(ex).Message); noCorners = true; }
+                        break;
+                    case "start":
+                        Set(Get(hmi, "RuntimeSettings"), "StartScreen", F(1));
+                        ok++;
+                        continue;
                     case "text":
                         item = NewItem(items, "Siemens.Engineering.HmiUnified.UI.Shapes.HmiText", prefix + F(1), p);
                         SetText(item, F(6));

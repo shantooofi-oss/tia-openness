@@ -21,6 +21,7 @@ Or run straight from the folder with `dotnet run -- <mode> ...`.
 | `add <job> --dry` | show what would be added or replaced in the open project | No |
 | `add <job>` | add a job's blocks, data types and tags to the open project, compile. Stops if a name already exists | **Yes, the open project. Never saves** |
 | `add <job> --replace` | same, and overwrite blocks that exist. They're exported to `Openness\Backups` first | **Yes, the open project. Never saves** |
+| `cards <file> [--dry]` | add IO cards to the CPU rack of the open project, with start addresses and 4-20 mA | **Yes, the open project. Never saves** |
 | `probe [word]` | list Openness methods containing the word, from the DLLs (no TIA needed) | No |
 | `catalog <text> [text..]` | search the hardware catalog (TIA without UI) and print TypeIdentifiers | No |
 | `hmi <spec file>` | create HMI tags and rebuild the prefixed (`Gen_`) screen items in the open project, then save | **Yes, the open project** |
@@ -37,10 +38,16 @@ Ran in TIA V21 on 2026-12-23 on a test project: replaced a ladder and an SCL blo
 - `add` puts new blocks in the root folder. Replaced ladder blocks and data types stay in their folder.
 
 - `export` and `build` walk `project.Devices` and device folders only. IO stations in `UngroupedDevicesGroup` are not in hardware.txt (TiaExport includes them).
-- `build` adds CPUs and HMIs only. Extra modules are skipped.
+- `build` adds CPUs and HMIs only. IO cards have their own command, `cards` (file format at the top of that part in `Extras.cs`).
+- `cards` ran in TIA V21 on 2026-12-23: 8 cards in free slots with the right addresses. 4-20 mA was refused there, most likely because the channels take their settings from the template. The tool now says to set it by hand.
+- `constants.txt` ran in TIA V21 (6 constants accepted, 0 compile errors). An `hmi` spec with `rect` and `start` was built in TIA V21 on 2026-12-28 and used on a panel, no FAIL lines reported.
 - `hmi` saves the open project at the end. Archive first if you're unsure.
 
 ## History
+
+2026-12-23: `hmi` specs can have rectangles (`rect`) and set the start screen (`start`).
+
+2026-12-23: `Extras.cs`. PLC user constants from `<PLC>/constants.txt` in `build` and `add` (if TIA refuses them, the numbers are typed into the arrays and the build goes on), and the `cards` command.
 
 2026-12-23: `add` mode (`Add.cs`). `build` now also counts files that didn't import as errors, so it can't say BUILD OK with blocks missing.
 

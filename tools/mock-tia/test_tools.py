@@ -41,6 +41,71 @@ class Tools(unittest.TestCase):
         for word in ("[mock] created", "[mock] replaced", "[mock] type", "SAVED"):
             self.assertNotIn(word, text)
 
+    # ---------- constants ----------
+    CONST = '@@@ PLC_1/constants.txt\nSizes | TANK_LAST | Int | 9\n@@@ PLC_1/01_D.scl\nDATA_BLOCK "TankData"\nVAR\n a : Array[0.."TANK_LAST"] of Bool;\nEND_VAR\nBEGIN\nEND_DATA_BLOCK\n'
+    HW = '@@@ hardware.txt\nStation | PLC_1 | OrderNumber:6ES7 512-1CK01-0AB0/V2.9\n'
+
+    def test_constants_come_before_the_blocks(self):
+        for job, how in ((self.CONST, "add"), (self.HW + self.CONST, "build")):
+            code, text = self.run_tool("SDBuild.exe", how, job=job, mode="none" if how == "build" else "")
+            self.assertEqual(code, 0, text)
+            self.assertLess(text.index("[mock] const TANK_LAST = 9"), text.index("[mock] created TankData"))
+
+    def test_refused_constants_become_numbers(self):
+        code, text = self.run_tool("SDBuild.exe", "add", job=self.CONST, mode="noconst")
+        self.assertEqual(code, 0, text)
+        self.assertIn("not allowed here", text)
+        self.assertIn("[mock] created TankData", text)
+        with open(self.files("Jobs/*/PLC_1_numbers/01_D.scl")[0], encoding="utf-8-sig") as f:
+            self.assertIn("Array[0..9]", f.read())
+
+    # ---------- HMI screens ----------
+    def test_hmi_builds_every_kind_of_item(self):
+        spec = """prefix | Gen_
+click | View_click
+pagetag | View_page
+tag | View_click | View.click
+tag | View_page | View.page
+screen | Plant | 1280 | 800
+page | all
+rect | Back | 0 | 0 | 1280 | 800 | #E6E9EC | 8
+page | 2
+button | Go | 10 | 10 | 100 | 50 | Go | 7 | 16
+label | Name | 10 | 80 | 100 | 20 | View_page
+set | Go | BackColor | #112233
+dyn | Back | BackColor | View_page | 0..1=#FFFFFF ; 2..9=#000000
+dyn | Back | Height | View_page
+start | Plant
+"""
+        code, text = self.run_tool("SDBuild.exe", "hmi", job=spec)
+        self.assertEqual(code, 0, text)
+        self.assertIn("9 OK, 0 failed", text)
+        code, text = self.run_tool("SDBuild.exe", "hmi", job=spec + "rect | Bad | 1 | 1 | 1 | 1 | nocolor\nset | Nope | Left | 3\n")
+        self.assertEqual(code, 2)
+        self.assertIn("2 failed", text)
+
+    # ---------- cards ----------
+    CARDS = "# comment\nPLC_1 | DI_1 | 6ES7 521-1BL00-0AB0 | 200 | -\nPLC_1 | DQ_1 | 6ES7 522-1BL01-0AB0 | - | 200\nPLC_1 | AI_1 | 6ES7 531-7MH00-0AB0 | 300 | - | 4-20mA\n"
+
+    def test_cards_take_free_slots_and_the_newest_firmware(self):
+        code, text = self.run_tool("SDBuild.exe", "cards", job=self.CARDS)
+        self.assertEqual(code, 0, text)
+        for want in ("0AB0/V2.10  slot 3", "slot 4", "slot 5", "input start address 200", "output start address 200", "input start address 300", "1 channels on 4..20 mA", "NOT saved"):
+            self.assertIn(want, text)
+        self.assertNotIn("SAVED", text)
+
+    def test_cards_dry_run_and_problems(self):
+        code, text = self.run_tool("SDBuild.exe", "cards", "--dry", job=self.CARDS)
+        self.assertEqual(code, 0, text)
+        self.assertIn("WOULD ADD  DI_1", text)
+        self.assertNotIn("  added", text)
+        code, text = self.run_tool("SDBuild.exe", "cards", job=self.CARDS, mode="fulladdr")
+        self.assertEqual(code, 2)
+        self.assertIn("stayed 0 instead of 200", text)
+        code, text = self.run_tool("SDBuild.exe", "cards", job="PLC_1 | X | 6ES7 999-0AA00-0AA0 | - | -\n")
+        self.assertEqual(code, 2)
+        self.assertIn("isn't in this TIA's hardware catalog", text)
+
     # ---------- add ----------
     def test_new_blocks_go_in_and_nothing_is_saved(self):
         code, text = self.run_tool("SDBuild.exe", "add", job=NEW_FB + "@@@ PLC_1/tags.txt\nDefault tag table | startPb | Bool | %I0.0\nMotors | runCmd | Bool | %Q0.0\n")

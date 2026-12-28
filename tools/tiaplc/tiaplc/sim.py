@@ -191,7 +191,7 @@ class Plc:
             if lo is None:
                 return Arr(0, [])
             f = Frame(block, Obj()) if block is not None else None
-            a, z = (self.value(f, x) if f else x.value for x in (lo, hi))
+            a, z = (self.value(f, x) if f or not isinstance(x, Lit) else x.value for x in (lo, hi))
             rest = Type("array", "Array", dims=t.dims[1:], elem=t.elem) if len(t.dims) > 1 else t.elem
             if z - a > 100_000:
                 raise SimError(f"array with {z - a + 1} elements is too big to simulate")
@@ -315,6 +315,8 @@ class Plc:
                     return coerce(self.value(f, m.init), m.type)
             if e.scope == "?":
                 e = Ref("L", e.name, e.parts, e.line)
+            if e.scope == "G" and not e.parts and e.name.lower() in self.plc.constants:
+                return self.value(f, self.plc.constants[e.name.lower()])
             return self.slot(f, e).get()
         if isinstance(e, Un):
             v = self.value(f, e.a)
