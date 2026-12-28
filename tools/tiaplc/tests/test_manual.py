@@ -95,6 +95,10 @@ class Checks(unittest.TestCase):
             self.assertEqual((code, os.path.exists(out)), (1, False))
             self.assertIn("No manual made", text)
 
+    def test_last_time_stays_on_the_picture(self):
+        svg = draw.trend([{"kind": "bit", "name": "x", "points": [(0, True)]}], 182)
+        self.assertRegex(svg, r'<text x="699"[^>]*text-anchor:end[^>]*>180 s<')
+
     def test_readable_on_any_color(self):
         self.assertEqual([draw.color(c)[1] for c in ("#005387", "#ffcc00", "#000000", "#ffffff")], ["#ffffff", "#000000", "#ffffff", "#000000"])
 

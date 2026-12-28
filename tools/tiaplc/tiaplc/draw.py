@@ -279,7 +279,8 @@ def trend(lanes, end):
     t = 0
     while t <= end + 1e-6:
         out.append(f'<path d="M{num(X(t))} 0V{num(y)}" class="tm"/>')
-        body.append(f'<text x="{num(X(t))}" y="{num(y + 13)}" class="tt"{" text-anchor=" + chr(34) + "end" + chr(34) if X(t) + wide(clock(t, step), 11) / 2 > W - 6 else ""}>{clock(t, step)}</text>')
+        late = X(t) > W - 20                # the last one would run off the edge
+        body.append(f'<text x="{num(W - 1 if late else X(t))}" y="{num(y + 13)}" class="tt"{" style=" + chr(34) + "text-anchor:end" + chr(34) if late else ""}>{clock(t, step)}</text>')
         t += step
     return f'<svg class="trend" viewBox="0 0 {W} {num(y + 17)}" role="img">' + "".join(out + body) + "</svg>"
 
