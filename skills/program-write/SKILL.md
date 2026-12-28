@@ -14,7 +14,7 @@ Ask these in **one message**. Skip what they already told you.
 1. **Which language: ladder or SCL?** Always ask, never pick it for them. If they want your opinion: ladder for interlocks and motor/valve logic that technicians will troubleshoot, SCL for math, sequences and arrays. Mixing per block is fine.
 2. **New project or into the one that's open in TIA?**
 3. **What should it do?** Normal run, what stops it, what happens on a fault, how it's reset.
-4. **Signals:** names and addresses, or an IO list. NO or NC wiring for buttons and switches.
+4. **Signals:** names and addresses, or an IO list. NO or NC wiring for buttons and switches. If they give you a list, do `skills/io-list/SKILL.md` first.
 5. **CPU type and TIA version,** if it's a new project.
 6. **Their company's programming guidelines,** if they haven't posted them to you yet. Have them before you write, see `skills/company-guidelines/SKILL.md`.
 

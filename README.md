@@ -66,6 +66,8 @@ New project, or into the one I have open:
 
 The AI asks for the rest, including whether you want ladder or SCL.
 
+**Got an IO list?** Add it, any format. The AI makes a clean list out of it, shows you how it read it, and waits for your OK. No list yet: fill in [docs/io-list-template.csv](docs/io-list-template.csv).
+
 **5. Code from Write mode** comes as one job file. In `tools\SDBuild`:
 
 ```
@@ -85,6 +87,7 @@ skills/
   program-review/        Review mode
   program-explain/       Explain mode
   program-write/         Write mode, ladder and SCL syntax
+  io-list/               from an IO list in any format to tags and IO cards
   company-guidelines/            how the AI uses the guidelines you post to it
   openness-ref/          proven TIA Openness calls and fixes
 tools/
@@ -108,6 +111,7 @@ docs/                        your guidelines, list of checks, how to write tests
 | SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. New data types and constants ran on 2026-12-28. Not tried yet: replacing blocks in folders or data types, more than one PLC. Use `--dry` first |
 | SDBuild `cards` | Ran in TIA V21 (2026-12-23): 8 cards in free slots with the right addresses. 4-20 mA had to be set by hand |
 | tiaplc | Tested on a real export, real TIA ladder and FBD files, and a planted bug for every check |
+| IO list | New (2026-12-28). The IO cards in the parts list went into a TIA V21 project. The steps haven't been used on a real job's list yet |
 | Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |
 | Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). Not run on a machine |
 

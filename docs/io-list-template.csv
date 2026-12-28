@@ -1,0 +1,5 @@
+﻿Tag,Type (DI/DQ/AI/AQ),Description,Address (if known),Signal,Range (analog),NO/NC,Notes
+startPb,DI,Start button,%I0.0,24 VDC,,NO,Example row - delete
+stopPb,DI,Stop button,%I0.1,24 VDC,,NC,Example row - delete
+pumpRunCmd,DQ,Pump 1 run,%Q0.0,24 VDC,,,Example row - delete
+tankLevel,AI,Tank level,%IW64,4-20 mA,0 to 10 ft,,Example row - delete

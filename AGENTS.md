@@ -18,6 +18,8 @@ Otherwise there are three modes. If the first message doesn't make it clear, ask
 
 They can switch at any time: "now fix M2" after a review is Write mode, "why is that a problem?" is Explain mode. Keep what you already know and switch.
 
+**They give you an IO list** (any format), or ask for a blank one: `skills/io-list/SKILL.md` first. They confirm how you read it before anything gets written. Then Write mode.
+
 Other jobs: company guidelines and naming → `skills/company-guidelines/SKILL.md`. Writing or debugging Openness C# → `skills/openness-ref/SKILL.md`.
 
 ## 2. Their company's guidelines come first
