@@ -9,6 +9,8 @@ The goal is code that works the first time in TIA, follows the engineer's compan
 
 ## 1. Ask before you write
 
+**A whole new project or machine:** do `skills/new-project/SKILL.md` first. It has the questions, the plan and the approval. Come back here for part 3. The list below is for one block or a change.
+
 Ask these in **one message**. Skip what they already told you.
 
 1. **Which language: ladder or SCL?** Always ask, never pick it for them. If they want your opinion: ladder for interlocks and motor/valve logic that technicians will troubleshoot, SCL for math, sequences and arrays. Mixing per block is fine.
@@ -36,7 +38,7 @@ For anything bigger than one block, wait for their OK.
 
 ## 3. Write it
 
-**Start from a template** in `templates/blocks` when one fits (list: `templates/README.md`). They use the Siemens style and have tests. Change them, don't start over, and rename things to the company's style.
+**Start from what's proven.** First the engineer's own library, if they have one (`skills/library/SKILL.md`). Then a template in `templates/blocks` when one fits (list: `templates/README.md`). They use the Siemens style and have tests. Change them, don't start over, and rename things to the company's style.
 
 - **Ladder:** SIMATIC SD (`.s7dcl` + `.s7res`). Read `ladder.md` in this folder first. Use only instructions listed there. Anything else: say it's unproven.
 - **SCL:** `.scl` source. Read `scl.md` in this folder.
@@ -103,6 +105,8 @@ Change only what was asked. If you see something else that's wrong, mention it, 
 ## 7. Hand over
 
 Short: what the blocks do, what you assumed, what was tested in the simulator, what still has to be tested on the machine (real IO, direction of rotation, timing, all interlocks), and anything unproven. The simulator doesn't know their wiring. End with the disclaimer from `AGENTS.md`.
+
+**A new project** also gets the hardware checklist and the status sentence, `skills/new-project/SKILL.md` part 6.
 
 **Then ask once: "Do you want a manual for the customer too?"** Only when it's a whole machine that has run in the simulator, not for a single block or a small change. If yes, follow `skills/manual/SKILL.md`. You already have `machine.txt`, the runs and what the machine does, so most of it is there.
 
