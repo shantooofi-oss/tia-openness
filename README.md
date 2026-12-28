@@ -11,6 +11,10 @@ Gives any AI (Claude, Grok, ChatGPT...) what it needs to work on Siemens TIA Por
 
 **Before you get any code, the AI runs it.** It simulates your machine around the program (valves that open, a tank that fills), plays a whole cycle, breaks things on purpose, and fixes what goes wrong first. No PLC or PLCSIM needed.
 
+**A new project starts with a plan, not with code.** The AI only asks what your job needs: a few things that turn on and off get no questions about valves or recipes. It writes a short plan, talks it through with you, and builds nothing before you approve. Then you choose: one AI does it, or a team, where the agent that writes the tests never sees the code.
+
+**It gets better with every job.** Blocks that worked and mistakes that got fixed go into your own library, in your AI's project, never in here. The next job starts from those.
+
 **It makes the manual for your customer.** A PDF with your real screens, how to run the machine, every step and what moves it on, and what each alarm means and how to clear it. The tool compares the steps, buttons, numbers and alarms with the program and won't make the PDF while one of them doesn't match. See [an example](examples/mixing-station/manual.pdf).
 
 ## Get your project out of TIA
@@ -71,6 +75,8 @@ New project, or into the one I have open:
 
 The AI asks for the rest, including whether you want ladder or SCL.
 
+**A whole new project?** Just say "new project" and what it should do. To go on later: "continue <job>".
+
 **Got an IO list?** Just paste the file, any format, no message needed. The AI makes a clean list out of it, shows you how it read it, waits for your OK and then asks if you want the project built. No list yet: fill in [docs/io-list-template.csv](docs/io-list-template.csv).
 
 **5. Code from Write mode** comes as one job file. In `tools\SDBuild`:
@@ -89,6 +95,9 @@ AGENTS.md                    what every AI reads first
 export.cmd                   double-click it to export the project that's open in TIA
 skills/
   tia-export/                the quick answer to "how do I export?"
+  new-project/               questions, plan, approval, hardware checklist, going on later
+  team/                      several agents: one writes, one tests without seeing the code, one reviews
+  library/                   your own proven blocks and fixed mistakes, kept in your AI's project
   program-review/        Review mode
   program-explain/       Explain mode
   program-write/         Write mode, ladder and SCL syntax
@@ -122,6 +131,8 @@ docs/                        your guidelines, list of checks, how to write tests
 | Optional page to click through a program | Same results as the simulator on the templates, the mixing station and 1,400 random programs. Tried in Chrome |
 | Mixing station demo | Passes the check and its tests in the simulator. Not compiled in TIA yet |
 | Manual | New (2026-12-28). Made one for the mixing station and one for a practice plant with 30 tanks (all 37 alarms and messages in it came up in a run). No customer has used one yet |
+| New project, library | New (2026-12-28). Saving a block with its tests in one file and comparing a saved job with a newer copy both work in the tool. The steps haven't been used on a real job yet |
+| Team of agents | New (2026-12-28). Not used on a real job yet |
 | IO list | New (2026-12-28). The IO cards in the parts list went into a TIA V21 project. The steps haven't been used on a real job's list yet |
 | Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |
 | Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). Not run on a machine |

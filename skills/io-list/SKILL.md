@@ -84,7 +84,7 @@ Write `tags.txt` (`Table | Name | DataType | Address`: Bool for DI and DQ, Int f
 
 ## 6. Now the job itself
 
-Go on with `skills/program-write/SKILL.md`. The signals are done, so ask the rest: how it runs, what stops it, what happens on a fault, how it's reset, ladder or SCL. A description that came with the list is a start, not the answer. Say back what you understood and what it leaves open.
+Go on with `skills/new-project/SKILL.md`. The signals are done, so ask only the rest. A description that came with the list is a start, not the answer. Say back what you understood and what it leaves open.
 
 `tiaplc check` finds two tags on one address (FLT-19). It can't know that a signal is missing or wired the other way round. Only the confirmed list covers that.
 
