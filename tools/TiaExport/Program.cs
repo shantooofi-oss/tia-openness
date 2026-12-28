@@ -36,7 +36,7 @@ using Siemens.Engineering.SW.Types;
 static partial class Program
 {
     const string ApiPath = @"C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48";
-    const string ToolVersion = "0.4.0";
+    const string ToolVersion = "0.5.0";
     static readonly string ReviewsDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Openness", "Reviews");
     static readonly List<string> LogLines = new List<string>();

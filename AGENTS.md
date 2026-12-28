@@ -29,6 +29,8 @@ They can switch at any time: "now fix M2" after a review is Write mode, "why is 
 
 **They give you an IO list** (any format), or ask for a blank one: `skills/io-list/SKILL.md` first. They confirm how you read it before anything gets written. After that you ask if they want the project built.
 
+**They want to simulate it, try it, click through it or show it to someone:** `skills/simulate/SKILL.md`. It makes a web page that runs their program. Offer it after you wrote or explained something that moves.
+
 Other jobs: company guidelines and naming → `skills/company-guidelines/SKILL.md`. Writing or debugging Openness C# → `skills/openness-ref/SKILL.md`.
 
 ## 2. Their company's guidelines come first
@@ -52,6 +54,7 @@ python tiaplc.pyz why     export.zip "MotorDb.runCmd"
 python tiaplc.pyz diff    old.zip new.zip
 python tiaplc.pyz check   newcode/          before anything goes into TIA
 python tiaplc.pyz test    newcode/          runs .plctest files in the simulator
+python tiaplc.pyz play    export.zip -o play.html  a web page that runs the program
 python tiaplc.pyz pack    newcode/ -o job.txt
 python tiaplc.pyz guidelines my-guidelines.md     is the guidelines file OK
 ```

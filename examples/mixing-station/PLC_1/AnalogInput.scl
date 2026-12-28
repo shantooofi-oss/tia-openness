@@ -1,0 +1,54 @@
+﻿FUNCTION_BLOCK "AnalogInput"
+TITLE = Analog input with scaling, signal check and 4 limits
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      rawValue : Int;                     // straight from the input card
+      enable : Bool := TRUE;
+   END_VAR
+   VAR_IN_OUT
+      config : "typeAnalogConfig";
+      status : "typeAnalogStatus";
+   END_VAR
+   VAR
+      instHighHigh : "LimitAlarm";
+      instHigh : "LimitAlarm";
+      instLow : "LimitAlarm";
+      instLowLow : "LimitAlarm";
+   END_VAR
+   VAR_TEMP
+      tempUnderrange : Int;
+      tempCheckLimits : Bool;
+   END_VAR
+   VAR CONSTANT
+      RAW_OVERRANGE : Int := 32511;       // above this the card reports overflow
+      RAW_UNDER_UNIPOLAR : Int := -4864;  // 0..10 V and 4..20 mA
+      RAW_UNDER_BIPOLAR : Int := -32512;  // +/-10 V
+   END_VAR
+BEGIN
+   // A range that starts below 0 is a +/-10 V input, so it has another underrange limit
+   IF #config.rawLow < 0 THEN
+      #tempUnderrange := #RAW_UNDER_BIPOLAR;
+   ELSE
+      #tempUnderrange := #RAW_UNDER_UNIPOLAR;
+   END_IF;
+   #status.badSignal := #enable AND (#rawValue > #RAW_OVERRANGE OR #rawValue < #tempUnderrange);
+   #status.configError := #config.rawHigh <= #config.rawLow OR #config.scaledHigh <= #config.scaledLow;
+
+   // Scale. A bad signal keeps the last good value.
+   IF NOT #status.badSignal AND NOT #status.configError THEN
+      #status.value := "ScaleLinear"(rawValue := #rawValue, rawLow := #config.rawLow, rawHigh := #config.rawHigh,
+                                     scaledLow := #config.scaledLow, scaledHigh := #config.scaledHigh);
+   END_IF;
+
+   // Limits only count on a good signal
+   #tempCheckLimits := #enable AND NOT #status.badSignal AND NOT #status.configError;
+   #instHighHigh(enable := #tempCheckLimits, isHighLimit := TRUE, value := #status.value, limitValue := #config.limitHighHigh,
+                 deadband := #config.deadband, delayTime := #config.delayTime, active => #status.highHigh);
+   #instHigh(enable := #tempCheckLimits, isHighLimit := TRUE, value := #status.value, limitValue := #config.limitHigh,
+             deadband := #config.deadband, delayTime := #config.delayTime, active => #status.high);
+   #instLow(enable := #tempCheckLimits, isHighLimit := FALSE, value := #status.value, limitValue := #config.limitLow,
+            deadband := #config.deadband, delayTime := #config.delayTime, active => #status.low);
+   #instLowLow(enable := #tempCheckLimits, isHighLimit := FALSE, value := #status.value, limitValue := #config.limitLowLow,
+               deadband := #config.deadband, delayTime := #config.delayTime, active => #status.lowLow);
+END_FUNCTION_BLOCK

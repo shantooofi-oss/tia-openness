@@ -71,6 +71,8 @@ python tiaplc.pyz test  newcode/
 
 Fix until `check` says READY **with the company's guidelines loaded** and all tests pass. Then go through their `read` rules yourself. If a test fails, find out whether the code or the test is wrong. **Never weaken a test just to make it pass.** If you can't run code, say plainly that it's untested and give them the two commands.
 
+**Let them try it:** when the code moves something, make the simulator page (`skills/simulate/SKILL.md`). Clicking through it finds the misunderstandings a test can't.
+
 ## 5. Put it into TIA
 
 ```

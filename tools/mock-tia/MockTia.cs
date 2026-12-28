@@ -126,7 +126,14 @@ namespace Siemens.Engineering.HmiUnified
     public class Screens : Comp<Screen> { public Screen Create(string n) { var s = new Screen(n, false); L.Add(s); return s; } }
     public class Screen : Thing
     {
-        public Screen(string n, bool full = true) : base(n) { if (full) ScreenItems.L.Add(new Item("Btn", ScreenItems)); }
+        public Screen(string n, bool full = true) : base(n) 
+        {
+            if (!full) return;
+            ScreenItems.L.Add(new Item("Btn", ScreenItems));
+            var b = new Siemens.Engineering.HmiUnified.UI.Widgets.HmiButton("Start", ScreenItems) { Left = 10, Top = 20, Width = 150, Height = 50, BackColor = System.Drawing.Color.FromArgb(46, 158, 91), BorderWidth = 2 };
+            b.Font.Size = 18; b.Font.Weight = Siemens.Engineering.HmiUnified.UI.FontWeight.Bold; b.Text.Items[0].Text = "<body><p>Start</p></body>";
+            ScreenItems.L.Add(b);
+        }
         public Items ScreenItems { get; } = new Items(); public uint Width { get; set; } = 1280; public uint Height { get; set; } = 800;
     }
     public class Group { public List<Screen> Screens { get; } = new List<Screen> { new Screen("InGroup") }; public List<Group> Groups { get; } = new List<Group>(); }

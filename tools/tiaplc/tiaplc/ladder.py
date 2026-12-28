@@ -33,10 +33,11 @@ def or_(a, b, line=0):
 
 
 class Element:
-    __slots__ = ("name", "args", "line", "call", "attrs")
+    __slots__ = ("name", "args", "line", "call", "attrs", "flow")
 
     def __init__(self, name, args, line, call=None, attrs=None):
         self.name, self.args, self.line, self.call, self.attrs = name, args, line, call, attrs or {}
+        self.flow = None         # power flow behind this element, set while building
 
 
 class LadderParser:
@@ -103,6 +104,7 @@ class LadderParser:
             targets.append(p.next().text)
         found.append((source, elements, targets, line))
         segments += found
+        self.net.rungs.append(found)
 
     def at_element(self):
         p = self.p
@@ -313,6 +315,7 @@ class LadderParser:
                 self.net.stmts.append(CallS(Call(name, args, None, line), line, None if flow is TRUE else flow))
             if e.attrs.get("negated"):
                 flow = Un("NOT", flow, line)
+            e.flow = flow
         return flow
 
     def call(self, flow, e):

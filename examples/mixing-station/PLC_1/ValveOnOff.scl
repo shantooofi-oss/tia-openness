@@ -1,0 +1,48 @@
+﻿FUNCTION_BLOCK "ValveOnOff"
+TITLE = On/off valve with two limit switches and travel time check
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      openRequest : Bool;                 // TRUE = open, FALSE = close
+      interlockOk : Bool;                 // lost interlock closes the valve
+      openFeedback : Bool;
+      closedFeedback : Bool;
+      resetPb : Bool;
+      travelTime : Time := T#10s;         // longest normal stroke
+   END_VAR
+   VAR_OUTPUT
+      openCmd : Bool;                     // to the solenoid. FALSE = spring closes it
+      isOpen : Bool;
+      isClosed : Bool;
+      fault : Bool;                       // latched until reset
+   END_VAR
+   VAR
+      instTravel : TON_TIME;
+      statFault : Bool;
+   END_VAR
+   VAR_TEMP
+      tempInPlace : Bool;
+      tempSwitchError : Bool;
+   END_VAR
+BEGIN
+   // Reset first, so a fault that is still there comes straight back
+   IF #resetPb THEN
+      #statFault := FALSE;
+   END_IF;
+
+   // Fails closed: request, interlock and no fault are all needed to open
+   #openCmd := #openRequest AND #interlockOk AND NOT #statFault;
+
+   // Both switches on together can't be real: broken switch or wiring
+   #tempSwitchError := #openFeedback AND #closedFeedback;
+   #isOpen := #openFeedback AND NOT #tempSwitchError;
+   #isClosed := #closedFeedback AND NOT #tempSwitchError;
+   #tempInPlace := (#openCmd AND #isOpen) OR (NOT #openCmd AND #isClosed);
+
+   // Not where it should be for longer than one stroke
+   #instTravel(IN := NOT #tempInPlace, PT := #travelTime);
+   IF #instTravel.Q THEN
+      #statFault := TRUE;
+   END_IF;
+   #fault := #statFault;
+END_FUNCTION_BLOCK

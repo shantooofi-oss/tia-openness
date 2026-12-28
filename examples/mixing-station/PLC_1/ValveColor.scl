@@ -1,0 +1,28 @@
+FUNCTION "ValveColor" : Int
+TITLE = Color number of a valve or motor: 0 closed, 1 open, 2 moving, 3 fault
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      cmd : Bool;
+      isOpen : Bool;
+      isClosed : Bool;
+      fault : Bool;
+   END_VAR
+   VAR CONSTANT
+      CLOSED : Int := 0;
+      OPEN : Int := 1;
+      MOVING : Int := 2;
+      BROKEN : Int := 3;
+   END_VAR
+BEGIN
+   // Moving = the command and the limit switches don't agree yet
+   IF #fault THEN
+      #ValveColor := #BROKEN;
+   ELSIF #cmd AND #isOpen THEN
+      #ValveColor := #OPEN;
+   ELSIF NOT #cmd AND #isClosed THEN
+      #ValveColor := #CLOSED;
+   ELSE
+      #ValveColor := #MOVING;
+   END_IF;
+END_FUNCTION

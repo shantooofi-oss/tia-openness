@@ -1,0 +1,84 @@
+﻿{
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "AlarmLatch"
+    VAR_INPUT
+        { S7_MLC := "VAR_1" }
+        condition : Bool;
+        ackPb : Bool;
+        { S7_MLC := "VAR_2" }
+        delayTime : Time := T#1s;
+    END_VAR
+    VAR_OUTPUT
+        { S7_MLC := "VAR_3" }
+        active : Bool;
+        { S7_MLC := "VAR_4" }
+        unacknowledged : Bool;
+        { S7_MLC := "VAR_5" }
+        lamp : Bool;
+    END_VAR
+    VAR
+        instOnDelay : TON_TIME;
+        statActiveEdge : Bool;
+        statAckEdge : Bool;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #condition )
+            { S7_Templates := "time_type := Time" }
+            #instOnDelay.TON(
+                pt := #delayTime,
+                et =>
+            )
+            Coil( #active )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #ackPb )
+            P_Trig( #statAckEdge )
+            R_Coil( #unacknowledged )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #active )
+            P_Trig( #statActiveEdge )
+            S_Coil( #unacknowledged )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW4_COMMENT";
+        S7_NetworkTitle := "NW4_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #active )
+            wire#w1
+            Coil( #lamp )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #unacknowledged )
+        END_RUNG wire#w1
+    END_NETWORK
+END_FUNCTION_BLOCK

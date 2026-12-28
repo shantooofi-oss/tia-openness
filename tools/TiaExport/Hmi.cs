@@ -13,12 +13,20 @@ using Siemens.Engineering.HW.Features;
 //
 // Writes per HMI:  HMI_<name>\connections.txt
 //                  HMI_<name>\tags.txt                 one line per HMI tag (all simple properties)
-//                  HMI_<name>\screens\<screen>.txt     screen properties + every item with position, text,
+//                  HMI_<name>\screens\<screen>.txt     screen properties + every item with position, text, look (colors, font),
 //                                                     dynamizations (property -> tag, ranges), events (script), faceplate interface
 static partial class Program
 {
     // Key item properties written on each item line (others are skipped to keep files small).
     static readonly string[] ItemProps = { "Left", "Top", "Width", "Height", "Visible", "Enabled", "Authorization" };
+
+    static readonly string[] LookProps = { "BackColor", "ForeColor", "BorderColor", "BorderWidth", "Font.Size", "Font.Weight", "Font.Italic", "Corners.TopLeftRadius", "ReadOnly" };
+
+    static object TryPath(object o, string path)
+    {
+        foreach (var p in path.Split('.')) o = TryGet(o, p);
+        return o;
+    }
 
     static IEnumerable<(object, string)> FindHmis(Project project)
     {
@@ -110,6 +118,10 @@ static partial class Program
         var text = ItemText(item);
         if (text != null) line += $" Text=\"{text}\"";
         yield return line;
+
+        // How it looks: fixed colors, borders and font. The simulator page draws the screen with these.
+        var look = LookProps.Select(p => (p, v: TryPath(item, p))).Where(x => x.v != null && Fmt(x.v) != "").Select(x => $"{x.p}={Fmt(x.v)}").ToList();
+        if (look.Count > 0) yield return $"{indent}  look: " + string.Join(" | ", look);
 
         // Dynamizations: which property follows which tag (+ range table if there is one)
         foreach (var d in Items(TryGet(item, "Dynamizations")))

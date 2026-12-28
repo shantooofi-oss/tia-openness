@@ -12,6 +12,7 @@ It reads TiaExport zips, SDBuild job files, and folders or single files with `.s
 | `diff old.zip new.zip` | What changed in blocks, types, tags, hardware |
 | `check folder` | Checks new code before TIA: names, types, calls, faults, guidelines. Exit code 1 if something has to be fixed |
 | `test folder` | Runs `.plctest` files in the simulator ([how to write them](../../docs/plctest.md)) |
+| `play export.zip -o play.html` | A web page that runs the program: IO, screens, live ladder and SCL, trend, "why is it off?" ([how](../../docs/simulator.md)) |
 | `pack folder -o job.txt` | One SDBuild job file, in the right order |
 | `guidelines my-guidelines.md` | Is your company's file OK, and which rules the tool checks. `--new` makes an empty one ([how](../../docs/guidelines.md)) |
 | `rules` | Every check ([list](../../docs/checks.md)) |
@@ -28,8 +29,11 @@ Run it as `python tiaplc.pyz <command>` (one file, easy to upload) or `python -m
 **Working on it**
 
 ```
-python -m unittest discover -s tests      planted bugs, real exports, sabotaged templates, broken files
+python -m unittest discover -s tests      planted bugs, real exports, sabotaged templates, broken files, the page in Chrome
+python tests/side_by_side.py 0 500        500 random programs through both simulators, all memory compared (needs node)
 python build.py                           remakes tiaplc.pyz, docs/checks.md and the template job
 ```
+
+The simulator is written twice: `sim.py` runs the tests, `play.py` turns the same parsed blocks into the JavaScript of the page. Change one, change the other. `side_by_side.py` finds out if you didn't.
 
 A new check needs: a `rule(...)` line, the check, and a planted bug in `tests/seeded.py`. The tests fail if any check doesn't find its bug.

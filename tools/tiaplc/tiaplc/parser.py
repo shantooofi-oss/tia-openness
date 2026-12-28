@@ -583,17 +583,19 @@ class Parser:
         return out
 
     def at_label(self):
-        k = 0
+        """value, value..value: and so on. CASE x OF 0: isn't one, there two values follow each other."""
+        k, value = 0, False                  # value: the last thing was a constant
         while True:
             t = self.peek(k) if k else self.t
-            if t.kind == "op" and t.text in ("-", ",", ".."):
-                k += 1
-            elif t.kind in ("num", "based", "typed", "str", "local", "global") or (t.kind == "ident" and t.up() not in STOP_WORDS):
-                k += 1
-            elif t.kind == "op" and t.text == ":":
-                return k > 0
+            if t.kind == "op" and t.text == ":":
+                return value
+            if t.kind == "op" and (t.text == "-" and not value or t.text in (",", "..") and value):
+                value = False
+            elif not value and (t.kind in ("num", "based", "typed", "str", "local", "global") or t.kind == "ident" and t.up() not in STOP_WORDS):
+                value = True
             else:
                 return False
+            k += 1
 
     # ---------- expressions (SCL operator priority) ----------
     LEVELS = [("OR",), ("XOR",), ("AND", "&"), ("=", "<>"), ("<", ">", "<=", ">="), ("+", "-"), ("*", "/", "MOD", "DIV")]

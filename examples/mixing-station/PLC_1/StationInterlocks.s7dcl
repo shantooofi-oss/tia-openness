@@ -1,0 +1,75 @@
+﻿{
+    S7_BlockComment := "BLOCK_COMMENT";
+    S7_BlockTitle := "BLOCK_TITLE";
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+FUNCTION_BLOCK "StationInterlocks"
+    VAR_INPUT
+        stopOk : Bool;
+        safetyOk : Bool;
+        levelSignalBad : Bool;
+        levelHighHigh : Bool;
+        faultA : Bool;
+        faultB : Bool;
+        faultDrain : Bool;
+        faultMixer : Bool;
+    END_VAR
+    VAR_OUTPUT
+        permissive : Bool;
+        deviceFault : Bool;
+        alarm : Bool;
+    END_VAR
+
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW1_COMMENT";
+        S7_NetworkTitle := "NW1_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #faultA )
+            wire#w1
+            Coil( #deviceFault )
+        END_RUNG
+        RUNG wire#powerrail
+            Contact( #faultB )
+        END_RUNG wire#w1
+        RUNG wire#powerrail
+            Contact( #faultDrain )
+        END_RUNG wire#w1
+        RUNG wire#powerrail
+            Contact( #faultMixer )
+        END_RUNG wire#w1
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW2_COMMENT";
+        S7_NetworkTitle := "NW2_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            Contact( #safetyOk )
+            I_Contact( #deviceFault )
+            I_Contact( #levelSignalBad )
+            I_Contact( #levelHighHigh )
+            Coil( #permissive )
+        END_RUNG
+    END_NETWORK
+    {
+        S7_Language := "LAD";
+        S7_NetworkComment := "NW3_COMMENT";
+        S7_NetworkTitle := "NW3_TITLE"
+    }
+    NETWORK
+        RUNG wire#powerrail
+            I_Contact( #permissive )
+            wire#w1
+            Coil( #alarm )
+        END_RUNG
+        RUNG wire#powerrail
+            I_Contact( #stopOk )
+        END_RUNG wire#w1
+    END_NETWORK
+END_FUNCTION_BLOCK

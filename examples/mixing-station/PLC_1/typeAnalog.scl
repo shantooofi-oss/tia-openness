@@ -1,0 +1,28 @@
+﻿TYPE "typeAnalogConfig"
+VERSION : 0.1
+   STRUCT
+      rawLow : Int := 0;                  // raw value at scaledLow (-27648 for +/-10 V)
+      rawHigh : Int := 27648;             // raw value at scaledHigh
+      scaledLow : Real := 0.0;            // engineering units
+      scaledHigh : Real := 100.0;
+      limitHighHigh : Real := 95.0;
+      limitHigh : Real := 90.0;
+      limitLow : Real := 10.0;
+      limitLowLow : Real := 5.0;
+      deadband : Real := 1.0;             // how far back it must go before an alarm clears
+      delayTime : Time := T#2s;           // how long it must be past the limit
+   END_STRUCT;
+END_TYPE
+
+TYPE "typeAnalogStatus"
+VERSION : 0.1
+   STRUCT
+      value : Real;                       // scaled value
+      badSignal : Bool;                   // broken wire, short circuit or out of range
+      configError : Bool;                 // raw or scaled limits make no sense
+      highHigh : Bool;
+      high : Bool;
+      low : Bool;
+      lowLow : Bool;
+   END_STRUCT;
+END_TYPE

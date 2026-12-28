@@ -18,6 +18,7 @@ examples:
   python tiaplc.pyz diff    old.zip new.zip
   python tiaplc.pyz check   MyNewBlocks/
   python tiaplc.pyz test    MyNewBlocks/
+  python tiaplc.pyz play    MyProject_20261214.zip -o play.html
   python tiaplc.pyz pack    MyNewBlocks/ -o MyJob.txt --plc PLC_1
   python tiaplc.pyz guidelines --new -o my-guidelines.md
   python tiaplc.pyz guidelines my-guidelines.md
@@ -60,6 +61,12 @@ def main(argv=None):
     p.add_argument("input")
     p.add_argument("tests", nargs="*", help="test files or folders (default: the ones next to the code)")
     p.add_argument("--seed", type=int, help="random seed for fuzz tests")
+    p = cmd("play", "make a web page that runs the program: IO, screens, live ladder and SCL, why is it off")
+    p.add_argument("input", nargs="+", help="an export, a job file or a folder. More files go on top, for example an SDBuild screen file")
+    p.add_argument("--plc", help="which PLC, when there's more than one")
+    p.add_argument("--block", help="run one FB or FC on its own")
+    p.add_argument("--machine", help="what the machine does with the outputs (default: machine.txt in the files, else guessed from the tag names)")
+    p.add_argument("--scan", type=int, default=100, help="scan time in ms (default 100)")
     p = cmd("pack", "bundle a folder of blocks into one SDBuild job file")
     p.add_argument("input")
     p.add_argument("--plc", default="PLC_1", help="PLC name for blocks that aren't in a PLC folder")
@@ -232,6 +239,30 @@ def do_test(a):
             out.append(f"  {'ok  ' if r.ok else 'FAIL'}  {r.name}" + ("" if r.ok else f"\n        {r.error}"))
     out.append(f"{good} of {total} tests passed." + ("" if good == total else " NOT READY."))
     return (0 if good == total else 1), "\n".join(out) + "\n"
+
+
+# ---------- play ----------
+def do_play(a):
+    from . import page
+    for p in a.input:
+        if not os.path.exists(p):
+            raise FileNotFoundError(2, "", p)
+    if not 1 <= a.scan <= 1000:
+        raise ValueError("--scan has to be 1 to 1000 ms")
+    machine = None
+    if a.machine:
+        with open(a.machine, encoding="utf-8-sig") as f:
+            machine = f.read()
+    html, d = page.build(load(*a.input), a.plc, a.block, machine, a.scan)
+    a.out = a.out or "play.html"
+    say = [f"{d['name']}: {len(d['blocks'])} block(s), {len(d['io'])} input(s) and output(s), {len(d['screens'])} screen(s). Open {a.out} in a browser, on a computer or a phone. It works offline."]
+    if d["unit"]:
+        say.append(f"It runs {d['unit']} on its own.")
+    if d["guessed"]:
+        say.append("No machine.txt, so these rules were guessed from the tag names. Check them: " + "; ".join(r["t"] for r in d["rules"]))
+    say += [f"Not simulated: {what}" + (f" ({'; '.join(where[:4])})" if where else "") for what, where in d["notes"]] + d["warn"]
+    sys.stderr.write("\n".join(say) + "\n")
+    return 0, html
 
 
 # ---------- pack ----------

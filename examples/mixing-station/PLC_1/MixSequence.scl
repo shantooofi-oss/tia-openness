@@ -1,0 +1,100 @@
+FUNCTION_BLOCK "MixSequence"
+TITLE = Fill A, fill B, mix, drain. Holds on a stop or a fault and goes on after a new start
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      start : Bool;
+      stopOk : Bool;                      // FALSE holds the batch
+      permissive : Bool;                  // FALSE holds the batch
+      level : Real;                       // liters in the tank
+      amountA : Real;                     // liters of A
+      amountB : Real;                     // liters of B
+      mixTime : Time := T#10s;
+   END_VAR
+   VAR_OUTPUT
+      openA : Bool;
+      openB : Bool;
+      runMixer : Bool;
+      openDrain : Bool;
+      running : Bool;
+      held : Bool;
+      batchDone : Bool;                   // on for one scan
+      state : Int;
+   END_VAR
+   VAR
+      statState : Int;
+      statHeldState : Int;                // where it goes on after a hold
+      statMixed : Time;                   // mixing time that's already done
+      instStart : R_TRIG;
+      instMix : TONR_TIME;
+      instStep : TON_TIME;
+      statLastState : Int;
+   END_VAR
+   VAR_TEMP
+      tempGo : Bool;
+   END_VAR
+   VAR CONSTANT
+      STATE_IDLE : Int := 0;
+      STATE_FILL_A : Int := 10;
+      STATE_FILL_B : Int := 20;
+      STATE_MIX : Int := 30;
+      STATE_DRAIN : Int := 40;
+      STATE_HELD : Int := 90;
+      EMPTY_LITERS : Real := 1.0;
+      STEP_TIMEOUT : Time := T#90s;       // longest time filling or draining may take
+   END_VAR
+BEGIN
+   #instStart(CLK := #start);
+   #tempGo := #stopOk AND #permissive;
+   #batchDone := FALSE;
+
+   // The step timer starts over in every step. The mixing timer keeps its time during a hold.
+   #instStep(IN := #statState = #statLastState AND (#statState = #STATE_FILL_A OR #statState = #STATE_FILL_B OR #statState = #STATE_DRAIN), PT := #STEP_TIMEOUT);
+   #instMix(IN := #statState = #STATE_MIX AND #tempGo, R := #statState = #STATE_FILL_A, PT := #mixTime);
+   #statMixed := #instMix.ET;
+   #statLastState := #statState;
+
+   IF #statState <> #STATE_IDLE AND #statState <> #STATE_HELD AND (NOT #tempGo OR #instStep.Q) THEN
+      #statHeldState := #statState;
+      #statState := #STATE_HELD;
+   END_IF;
+
+   CASE #statState OF
+      #STATE_IDLE:
+         IF #instStart.Q AND #tempGo AND #level < #EMPTY_LITERS THEN
+            #statState := #STATE_FILL_A;
+         END_IF;
+      #STATE_FILL_A:
+         IF #level >= #amountA THEN
+            #statState := #STATE_FILL_B;
+         END_IF;
+      #STATE_FILL_B:
+         IF #level >= #amountA + #amountB THEN
+            #statState := #STATE_MIX;
+         END_IF;
+      #STATE_MIX:
+         IF #instMix.Q THEN
+            #statState := #STATE_DRAIN;
+         END_IF;
+      #STATE_DRAIN:
+         IF #level < #EMPTY_LITERS THEN
+            #batchDone := TRUE;
+            #statState := #STATE_IDLE;
+         END_IF;
+      #STATE_HELD:
+         IF #instStart.Q AND #tempGo THEN
+            #statState := #statHeldState;
+         END_IF;
+      ELSE
+         #statHeldState := #STATE_IDLE;
+         #statState := #STATE_HELD;
+   END_CASE;
+
+   #openA := #statState = #STATE_FILL_A;
+   #openB := #statState = #STATE_FILL_B;
+   #runMixer := #statState = #STATE_MIX;
+   #openDrain := #statState = #STATE_DRAIN;
+   #held := #statState = #STATE_HELD;
+   #running := #statState <> #STATE_IDLE AND #statState <> #STATE_HELD;
+   #state := #statState;
+END_FUNCTION_BLOCK

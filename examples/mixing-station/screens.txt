@@ -1,0 +1,161 @@
+# Screens of the mixing station for a 1280 x 800 WinCC Unified panel. Build them with: SDBuild hmi screens.txt
+prefix | Gen_
+pagetag | Page
+tag | Page | StationData.page
+tag | StartCmd | StationData.startCmd
+tag | StopCmd | StationData.stopCmd
+tag | ResetCmd | StationData.resetCmd
+tag | StateText | StationData.view.stateText
+tag | StateColor | StationData.view.stateColor
+tag | EmptyPixels | StationData.view.emptyPixels
+tag | LevelLiters | StationData.view.levelLiters
+tag | LitersA | StationData.litersA
+tag | LitersB | StationData.litersB
+tag | MixSeconds | StationData.mixSeconds
+tag | Batches | StationData.batches
+tag | ValveAColor | StationData.view.valveAColor
+tag | ValveBColor | StationData.view.valveBColor
+tag | DrainColor | StationData.view.drainColor
+tag | MixerColor | StationData.view.mixerColor
+tag | StopOk | stopOk
+tag | SafetyOk | safetyOk
+tag | AlarmLamp | alarmLamp
+tag | LevelBad | StationData.level.badSignal
+screen | MixingStation | 1280 | 800
+page | all
+rect | Back | 0 | 0 | 1280 | 800 | #E6E9EC
+rect | Head | 0 | 0 | 1280 | 64 | #22313F
+text | Title | 24 | 18 | 260 | 30 | Mixing station | 24
+set | Title | ForeColor | #FFFFFF
+set | Title | Font.Weight | Bold
+rect | StateBox | 300 | 12 | 560 | 40 | #51606E | 6
+dyn | StateBox | BackColor | StateColor | 0..0=#51606E ; 1..1=#2E9E5B ; 2..2=#D23B3B
+label | StateText | 318 | 20 | 530 | 26 | StateText | 19
+set | StateText | ForeColor | #FFFFFF
+set | StateText | Font.Weight | Bold
+rect | AlarmDot | 1130 | 22 | 20 | 20 | #51606E | 10
+dyn | AlarmDot | BackColor | AlarmLamp | 0..0=#51606E ; 1..1=#D23B3B
+text | AlarmText | 1160 | 20 | 100 | 26 | Alarm | 17
+set | AlarmText | ForeColor | #FFFFFF
+rect | Foot | 0 | 716 | 1280 | 84 | #22313F
+click | Page
+button | NavStation | 24 | 730 | 170 | 56 | Station | 1 | 18
+set | NavStation | BackColor | #3B4C5C
+set | NavStation | ForeColor | #FFFFFF
+set | NavStation | BorderWidth | 0
+dyn | NavStation | BackColor | Page | 1..1=#2F6FDE ; 2..2=#3B4C5C
+click | Page
+button | NavRecipe | 206 | 730 | 170 | 56 | Recipe | 2 | 18
+set | NavRecipe | BackColor | #3B4C5C
+set | NavRecipe | ForeColor | #FFFFFF
+set | NavRecipe | BorderWidth | 0
+dyn | NavRecipe | BackColor | Page | 1..1=#3B4C5C ; 2..2=#2F6FDE
+click | StartCmd
+button | Start | 700 | 730 | 180 | 56 | Start | 1 | 20
+set | Start | BackColor | #2E9E5B
+set | Start | ForeColor | #FFFFFF
+set | Start | BorderWidth | 0
+click | StopCmd
+button | Stop | 892 | 730 | 180 | 56 | Hold | 1 | 20
+set | Stop | BackColor | #D23B3B
+set | Stop | ForeColor | #FFFFFF
+set | Stop | BorderWidth | 0
+click | ResetCmd
+button | Reset | 1084 | 730 | 172 | 56 | Reset | 1 | 20
+set | Reset | BackColor | #2F6FDE
+set | Reset | ForeColor | #FFFFFF
+set | Reset | BorderWidth | 0
+page | 1
+rect | PipeA | 150 | 190 | 310 | 14 | #B4BDC4
+rect | PipeA2 | 446 | 190 | 14 | 60 | #B4BDC4
+rect | PipeB | 820 | 190 | 310 | 14 | #B4BDC4
+rect | PipeB2 | 820 | 190 | 14 | 60 | #B4BDC4
+rect | PipeD | 633 | 590 | 14 | 92 | #B4BDC4
+rect | PipeD2 | 633 | 668 | 360 | 14 | #B4BDC4
+rect | Tank | 400 | 250 | 480 | 340 | #7C8893 | 14
+rect | Product | 410 | 260 | 460 | 320 | #4C9BD6
+rect | Empty | 410 | 260 | 460 | 320 | #DDE3E7
+dyn | Empty | Height | EmptyPixels
+rect | Shaft | 635 | 200 | 10 | 300 | #51606E
+rect | Blade | 575 | 494 | 130 | 14 | #51606E | 7
+rect | Motor | 595 | 110 | 90 | 92 | #9AA5AF | 8
+dyn | Motor | BackColor | MixerColor | 0..0=#9AA5AF ; 1..1=#2E9E5B ; 2..2=#E59A1C ; 3..3=#D23B3B
+text | MotorText | 616 | 144 | 60 | 26 | Mixer | 17
+set | MotorText | ForeColor | #FFFFFF
+set | MotorText | Font.Weight | Bold
+rect | ValveA | 250 | 164 | 110 | 66 | #9AA5AF | 8
+dyn | ValveA | BackColor | ValveAColor | 0..0=#9AA5AF ; 1..1=#2E9E5B ; 2..2=#E59A1C ; 3..3=#D23B3B
+text | ValveAText | 272 | 186 | 80 | 24 | Valve A | 17
+set | ValveAText | ForeColor | #FFFFFF
+set | ValveAText | Font.Weight | Bold
+rect | ValveB | 930 | 164 | 110 | 66 | #9AA5AF | 8
+dyn | ValveB | BackColor | ValveBColor | 0..0=#9AA5AF ; 1..1=#2E9E5B ; 2..2=#E59A1C ; 3..3=#D23B3B
+text | ValveBText | 952 | 186 | 80 | 24 | Valve B | 17
+set | ValveBText | ForeColor | #FFFFFF
+set | ValveBText | Font.Weight | Bold
+rect | Drain | 760 | 642 | 110 | 66 | #9AA5AF | 8
+dyn | Drain | BackColor | DrainColor | 0..0=#9AA5AF ; 1..1=#2E9E5B ; 2..2=#E59A1C ; 3..3=#D23B3B
+text | DrainText | 782 | 664 | 80 | 24 | Drain | 17
+set | DrainText | ForeColor | #FFFFFF
+set | DrainText | Font.Weight | Bold
+text | ProductA | 40 | 182 | 110 | 28 | Product A | 19
+set | ProductA | ForeColor | #1E2A34
+set | ProductA | Font.Weight | Bold
+text | ProductB | 1142 | 182 | 110 | 28 | Product B | 19
+set | ProductB | ForeColor | #1E2A34
+set | ProductB | Font.Weight | Bold
+field | Level | 905 | 380 | 110 | 52 | LevelLiters | 28
+text | LevelUnit | 1026 | 392 | 120 | 30 | liters | 22
+set | LevelUnit | ForeColor | #1E2A34
+rect | HelpBox | 40 | 300 | 320 | 236 | #FFFFFF | 8
+text | HelpHead | 60 | 316 | 280 | 26 | Colors | 18
+set | HelpHead | ForeColor | #1E2A34
+set | HelpHead | Font.Weight | Bold
+rect | Key0 | 60 | 358 | 26 | 26 | #9AA5AF | 5
+text | KeyText0 | 100 | 360 | 240 | 26 | Closed or off | 17
+set | KeyText0 | ForeColor | #1E2A34
+rect | Key1 | 60 | 400 | 26 | 26 | #2E9E5B | 5
+text | KeyText1 | 100 | 402 | 240 | 26 | Open or running | 17
+set | KeyText1 | ForeColor | #1E2A34
+rect | Key2 | 60 | 442 | 26 | 26 | #E59A1C | 5
+text | KeyText2 | 100 | 444 | 240 | 26 | On its way | 17
+set | KeyText2 | ForeColor | #1E2A34
+rect | Key3 | 60 | 484 | 26 | 26 | #D23B3B | 5
+text | KeyText3 | 100 | 486 | 240 | 26 | Fault, press Reset | 17
+set | KeyText3 | ForeColor | #1E2A34
+rect | SafeDot | 905 | 480 | 20 | 20 | #D23B3B | 10
+dyn | SafeDot | BackColor | SafetyOk | 0..0=#D23B3B ; 1..1=#2E9E5B
+text | SafeText | 936 | 478 | 240 | 26 | Safety relay | 17
+set | SafeText | ForeColor | #1E2A34
+rect | StopDot | 905 | 516 | 20 | 20 | #D23B3B | 10
+dyn | StopDot | BackColor | StopOk | 0..0=#D23B3B ; 1..1=#2E9E5B
+text | StopText | 936 | 514 | 240 | 26 | Stop button | 17
+set | StopText | ForeColor | #1E2A34
+rect | WireDot | 905 | 552 | 20 | 20 | #2E9E5B | 10
+dyn | WireDot | BackColor | LevelBad | 0..0=#2E9E5B ; 1..1=#D23B3B
+text | WireText | 936 | 550 | 240 | 26 | Level signal | 17
+set | WireText | ForeColor | #1E2A34
+page | 2
+rect | RecipeBox | 240 | 120 | 800 | 500 | #FFFFFF | 10
+text | RecipeHead | 290 | 150 | 500 | 36 | Next batch | 28
+set | RecipeHead | ForeColor | #1E2A34
+set | RecipeHead | Font.Weight | Bold
+text | LitersAName | 290 | 244 | 220 | 30 | Product A | 22
+set | LitersAName | ForeColor | #1E2A34
+field | LitersA | 530 | 230 | 160 | 60 | LitersA | 28
+text | LitersAUnit | 710 | 246 | 300 | 30 | liters, 10 to 90 | 20
+set | LitersAUnit | ForeColor | #5B6874
+text | LitersBName | 290 | 334 | 220 | 30 | Product B | 22
+set | LitersBName | ForeColor | #1E2A34
+field | LitersB | 530 | 320 | 160 | 60 | LitersB | 28
+text | LitersBUnit | 710 | 336 | 300 | 30 | liters, 10 to 80 | 20
+set | LitersBUnit | ForeColor | #5B6874
+text | MixSecondsName | 290 | 424 | 220 | 30 | Mixing time | 22
+set | MixSecondsName | ForeColor | #1E2A34
+field | MixSeconds | 530 | 410 | 160 | 60 | MixSeconds | 28
+text | MixSecondsUnit | 710 | 426 | 300 | 30 | seconds | 20
+set | MixSecondsUnit | ForeColor | #5B6874
+text | DoneName | 290 | 524 | 220 | 30 | Batches done | 22
+set | DoneName | ForeColor | #1E2A34
+field | Done | 530 | 510 | 160 | 60 | Batches | 28
+start | MixingStation

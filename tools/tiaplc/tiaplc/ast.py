@@ -161,6 +161,7 @@ class Network:
     errors: List[Tuple[int, str]] = field(default_factory=list)
     line: int = 0
     labels: List[str] = field(default_factory=list)
+    rungs: List[Any] = field(default_factory=list)       # ladder/FBD as drawn: one list of segments per RUNG
 
 
 @dataclass

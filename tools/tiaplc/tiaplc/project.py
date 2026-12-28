@@ -61,6 +61,7 @@ class Project:
         self.file_errors = []        # (path, line, message)
         self.bom_missing = []
         self.extra = {}              # other text files TiaExport writes (security.txt, channels.txt...)
+        self.sources = {}            # relative path -> text, as read
 
     def failed_exports(self):
         return [ln.strip() for ln in self.log if re.match(r"\s*(FAIL|SKIP)\b", ln)]
@@ -134,11 +135,24 @@ def props(line):
     return out
 
 
-def load(path):
+def load(path, *more):
+    """path is a zip, folder, job or source file. Files in 'more' are laid on top, a later one wins."""
     files, no_bom = read_files(path)
     base = re.sub(r"\.(zip|txt|scl|s7dcl)$", "", os.path.basename(os.path.normpath(path)), flags=re.I)
+    for p in more:
+        extra, bom = read_files(p)
+        for rel, text in extra.items():
+            if rel.lower().endswith(".txt.scl"):                    # a loose .txt: screens or machine file
+                rel = rel[:-4]
+            files[rel] = text
+        no_bom += bom
+    return load_files(files, base, no_bom)
+
+
+def load_files(files, base="project", no_bom=()):
     prj = Project(base)
-    prj.bom_missing = no_bom
+    prj.sources = files
+    prj.bom_missing = list(no_bom)
     for k, v in props(" | ".join(ln.replace(": ", "=", 1) for ln in files.get("project_info.txt", "").splitlines())).items():
         prj.info[k] = v
     prj.name = prj.info.get("Project", prj.name)
@@ -226,6 +240,22 @@ def load_source(prj, rel, files, plc_name):
         home[b.name.lower()] = b
 
 
+OTHER_OBS = re.compile(r"diag|error|fail|pull|plug|hardware|time[ _]?of[ _]?day|time[ _]?delay|synchron|status|update|profile|servo|interpolat|^mc|transition", re.I)
+OTHER_OB_NAMES = {"diagnostic error interrupt", "pull or plug of modules", "rack or station failure", "programming error", "io access error",
+                  "i/o access error", "time error interrupt", "hardware interrupt", "time delay interrupt", "time of day", "status", "update", "profile",
+                  "mc-interpolator", "mc-servo", "mc-preservo", "mc-postservo", "mc-preinterpolator", "mc-lookahead", "mc-transformation"}
+
+
+def ob_role(b):
+    """'startup', 'cyclic', or 'other' for OBs the CPU only calls on an event (diagnostics, errors, hardware interrupts)."""
+    kind = b.attrs.get("s7_obtype", "")
+    if "startup" in b.name.lower() or "startup" in kind.lower():
+        return "startup"
+    if OTHER_OBS.search(kind) or re.sub(r"_\d+$", "", b.name.lower()) in OTHER_OB_NAMES:
+        return "other"
+    return "cyclic"
+
+
 def all_members(b):
     def deep(ms):
         for m in ms:
@@ -299,8 +329,8 @@ def load_hmi(prj, top, parts, text):
                 screen["items"].append(item)
             elif screen["items"]:
                 key, _, rest = s.partition(": ")
-                if key in ("dyn", "event", "iface"):
-                    screen["items"][-1][{"dyn": "dyn", "event": "events", "iface": "iface"}[key]].append(rest)
+                if key in ("dyn", "event", "iface", "look"):
+                    screen["items"][-1].setdefault({"event": "events"}.get(key, key), []).append(rest)
         hmi.screens[screen["props"].get("Name") or posixpath.splitext(parts[-1])[0]] = screen
 
 

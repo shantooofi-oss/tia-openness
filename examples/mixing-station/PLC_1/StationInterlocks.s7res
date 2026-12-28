@@ -1,0 +1,17 @@
+﻿MultiLingualTexts:
+  - id: BLOCK_COMMENT
+    en-US: Everything that has to be fine before anything may move. Not a safety function.
+  - id: BLOCK_TITLE
+    en-US: Permissives and faults of the station
+  - id: NW1_TITLE
+    en-US: Any device fault
+  - id: NW1_COMMENT
+    en-US: Valves that didn't get there in time, or a mixer without its feedback.
+  - id: NW2_TITLE
+    en-US: Ready to run
+  - id: NW2_COMMENT
+    en-US: Losing any of these holds the batch.
+  - id: NW3_TITLE
+    en-US: Alarm condition
+  - id: NW3_COMMENT
+    en-US: Feeds the alarm latch, so the lamp stays on until somebody resets it.

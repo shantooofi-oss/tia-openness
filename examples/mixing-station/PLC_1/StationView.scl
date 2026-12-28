@@ -1,0 +1,60 @@
+FUNCTION "StationView" : Void
+TITLE = Texts, colors and the tank for the screen. Only shows, never controls
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      state : Int;                        // from MixSequence
+      running : Bool;
+      held : Bool;
+      liters : Real;
+   END_VAR
+   VAR_IN_OUT
+      view : "typeStationView";
+   END_VAR
+   VAR_TEMP
+      tempShare : Real;
+   END_VAR
+   VAR CONSTANT
+      TANK_PIXELS : Real := 320.0;        // height of the tank on the screen
+      FULL_LITERS : Real := 200.0;
+      STATE_IDLE : Int := 0;              // same numbers as in MixSequence
+      STATE_FILL_A : Int := 10;
+      STATE_FILL_B : Int := 20;
+      STATE_MIX : Int := 30;
+      STATE_DRAIN : Int := 40;
+      STATE_HELD : Int := 90;
+      COLOR_IDLE : Int := 0;
+      COLOR_RUNNING : Int := 1;
+      COLOR_HELD : Int := 2;
+   END_VAR
+BEGIN
+   // The picture of the tank is a full one with a gray part on top
+   #tempShare := LIMIT(MN := 0.0, IN := #liters / #FULL_LITERS, MX := 1.0);
+   #view.emptyPixels := REAL_TO_INT((1.0 - #tempShare) * #TANK_PIXELS);
+   #view.levelLiters := REAL_TO_INT(#liters);
+
+   CASE #state OF
+      #STATE_IDLE:
+         #view.stateText := 'Ready for a batch';
+      #STATE_FILL_A:
+         #view.stateText := 'Filling product A';
+      #STATE_FILL_B:
+         #view.stateText := 'Filling product B';
+      #STATE_MIX:
+         #view.stateText := 'Mixing';
+      #STATE_DRAIN:
+         #view.stateText := 'Draining';
+      #STATE_HELD:
+         #view.stateText := 'Held. Fix it, reset, start again';
+      ELSE
+         #view.stateText := 'Unknown state';
+   END_CASE;
+
+   IF #held THEN
+      #view.stateColor := #COLOR_HELD;
+   ELSIF #running THEN
+      #view.stateColor := #COLOR_RUNNING;
+   ELSE
+      #view.stateColor := #COLOR_IDLE;
+   END_IF;
+END_FUNCTION

@@ -1,0 +1,41 @@
+﻿FUNCTION_BLOCK "LimitAlarm"
+TITLE = One limit with deadband and delay
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      enable : Bool;                      // FALSE clears the alarm
+      isHighLimit : Bool;                 // TRUE = alarm above the limit, FALSE = below
+      value : Real;
+      limitValue : Real;
+      deadband : Real;
+      delayTime : Time := T#2s;
+   END_VAR
+   VAR_OUTPUT
+      active : Bool;
+   END_VAR
+   VAR
+      statBeyond : Bool;                  // past the limit, deadband included
+      instDelay : TON_TIME;
+   END_VAR
+BEGIN
+   // Past the limit turns it on. It has to come back by the deadband to turn off.
+   IF NOT #enable THEN
+      #statBeyond := FALSE;
+   ELSIF #isHighLimit THEN
+      IF #value >= #limitValue THEN
+         #statBeyond := TRUE;
+      ELSIF #value < #limitValue - #deadband THEN
+         #statBeyond := FALSE;
+      END_IF;
+   ELSE
+      IF #value <= #limitValue THEN
+         #statBeyond := TRUE;
+      ELSIF #value > #limitValue + #deadband THEN
+         #statBeyond := FALSE;
+      END_IF;
+   END_IF;
+
+   // Short spikes don't count
+   #instDelay(IN := #statBeyond, PT := #delayTime);
+   #active := #instDelay.Q;
+END_FUNCTION_BLOCK

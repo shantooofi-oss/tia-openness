@@ -1,0 +1,31 @@
+﻿MultiLingualTexts:
+  - id: BLOCK_TITLE
+    en-US: Motor starter with seal-in, interlock and feedback check
+  - id: VAR_1
+    en-US: start pushbutton (NO)
+  - id: VAR_2
+    en-US: stop pushbutton wired NC, so TRUE means not pressed
+  - id: VAR_3
+    en-US: all interlocks healthy
+  - id: VAR_4
+    en-US: contactor or drive says it is running
+  - id: VAR_5
+    en-US: clears the fault
+  - id: VAR_6
+    en-US: how long the feedback may take
+  - id: VAR_7
+    en-US: to the contactor or drive
+  - id: VAR_8
+    en-US: no feedback in time, latched until reset
+  - id: NW1_TITLE
+    en-US: Run command
+  - id: NW1_COMMENT
+    en-US: Start latches it. Stop, a lost interlock or a fault drops it, and it needs a new start.
+  - id: NW2_TITLE
+    en-US: Feedback check
+  - id: NW2_COMMENT
+    en-US: Running command without feedback for feedbackTime latches the fault.
+  - id: NW3_TITLE
+    en-US: Fault reset
+  - id: NW3_COMMENT
+    en-US: Only works while the motor is commanded off.

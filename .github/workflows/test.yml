@@ -8,12 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Analyzer and simulator
-        run: python3 -m unittest discover -s tests
+        run: |
+          pip install --break-system-packages playwright
+          python3 -m unittest discover -s tests
         working-directory: tools/tiaplc
       - name: Templates follow the rules and pass their tests
         run: |
           python3 tools/tiaplc/tiaplc.pyz check templates/prove-templates.job.txt -g docs/siemens-starter.md
           python3 tools/tiaplc/tiaplc.pyz test templates/prove-templates.job.txt templates
+          python3 tools/tiaplc/tiaplc.pyz check examples/mixing-station -g docs/siemens-starter.md
+          python3 tools/tiaplc/tiaplc.pyz test examples/mixing-station
       - name: Generated files are up to date
         run: python3 tools/tiaplc/build.py --check
       - name: Export and build tools against the mock TIA

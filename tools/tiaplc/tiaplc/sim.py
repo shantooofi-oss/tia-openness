@@ -8,8 +8,9 @@ import random
 import struct
 
 from .analysis import Analysis, show
-from .ast import Assign, Bin, Call, CallS, Case, For, If, Jump, Lit, Raw, Ref, Region, Repeat, Type, Un, While
+from .ast import Assign, Bin, Call, CallS, Case, For, If, Jump, Lit, Raw, Ref, Region, Repeat, Type, Un, While, walk_expr, walk_stmts
 from .parser import SYSTEM_TYPES
+from .project import ob_role, stmt_exprs
 
 INT_RANGE = {"SINT": (-128, 127), "USINT": (0, 255), "INT": (-32768, 32767), "UINT": (0, 65535), "DINT": (-2**31, 2**31 - 1),
              "UDINT": (0, 2**32 - 1), "LINT": (-2**63, 2**63 - 1), "ULINT": (0, 2**64 - 1), "BYTE": (0, 255), "WORD": (0, 65535),
@@ -63,7 +64,7 @@ class Slot:
             size, n = self.bit
             whole = Slot(self.box, self.key, None).get()
             mask = (1 << size) - 1 << n * size
-            v = whole & ~mask | (int(v) << n * size & mask)
+            v = coerce(whole & ~mask | (int(v) << n * size & mask), self.type)
         else:
             v = coerce(v, self.type)
         if isinstance(self.box, Arr):
@@ -82,6 +83,39 @@ def copy(v):
     if isinstance(v, Arr):
         return Arr(v.lo, [copy(x) for x in v.items])
     return v
+
+
+def spread(e):
+    """Values of an array literal without the inner brackets, with 8(0) written out."""
+    for v in e.value:
+        n, item = v.value if isinstance(v, Lit) and v.type == "Repeat" else (1, v)
+        for _ in range(n):
+            if isinstance(item, Lit) and item.type == "Array":
+                yield from spread(item)
+            else:
+                yield item
+
+
+def missing_timers(plc):
+    """Timer and counter DBs that TIA makes by itself under 'System blocks'. TiaExport can't export those, so they're made here."""
+    out = {}
+    for b in plc.ordered("OB", "FB", "FC"):
+        for net in b.networks:
+            for s, _ in walk_stmts(net.stmts):
+                for e in stmt_exprs(s):
+                    for c in walk_expr(e):
+                        if isinstance(c, Call) and c.method and isinstance(c.target, Ref) and c.target.scope == "G" and not c.target.parts:
+                            n = c.target.name.lower()
+                            if n not in plc.blocks and n not in plc.tags:
+                                out[n] = (c.target.name, "IEC_COUNTER" if c.method.startswith("CT") else "IEC_TIMER")
+    return out
+
+
+def invert(v, t):
+    """NOT on a number: every bit of its own size."""
+    n = t.name.upper() if t is not None else "WORD"
+    lo, hi = INT_RANGE.get(n, INT_RANGE["WORD"])
+    return ~v if lo < 0 else ~v & hi
 
 
 def single(v):
@@ -150,6 +184,8 @@ class Plc:
             self.tags[t.name.lower()] = self.default(typ, None)
         for b in plc.ordered("DB", "IDB"):
             self.dbs[b.name.lower()] = self.make_db(b)
+        for n, (_, kind) in missing_timers(plc).items():
+            self.dbs[n] = self.default(Type("simple", kind), None)
         self.first = True
         self.depth = 0
 
@@ -229,6 +265,15 @@ class Plc:
             return self.default(t, block)
         if isinstance(e, Lit) and e.type == "Array":
             out = base if isinstance(base, Arr) else self.default(t, block)
+            if len(t.dims) > 1:                      # one flat list for all dimensions, or lists in lists
+                cells, todo = [], [out]
+                for _ in t.dims[1:]:
+                    todo = [x for a in todo for x in a.items]
+                for a in todo:
+                    cells += [(a, i) for i in range(len(a.items))]
+                for (a, i), v in zip(cells, spread(e)):
+                    a.items[i] = self.init(v, t.elem, block)
+                return out
             k = 0
             for v in e.value:
                 n, item = v.value if isinstance(v, Lit) and v.type == "Repeat" else (1, v)
@@ -321,7 +366,7 @@ class Plc:
         if isinstance(e, Un):
             v = self.value(f, e.a)
             if e.op == "NOT":
-                return not v if isinstance(v, bool) else ~v & 0xFFFF
+                return not v if isinstance(v, bool) else invert(v, self.an.type_of(f.block, e.a) if isinstance(e.a, Ref) and f.block is not None else None)
             return -v
         if isinstance(e, Bin):
             return self.binary(f, e)
@@ -663,6 +708,8 @@ class Plc:
             except (ValueError, OverflowError):
                 raise SimError(f"{n}({v}) has no valid result (line {c.line})") from None
         if n in ("ROUND", "TRUNC", "CEIL", "FLOOR"):
+            if isinstance(vals[0], float) and not abs(vals[0]) < 2 ** 53:
+                raise SimError(f"{n} got an invalid number (line {c.line})")
             return int({"ROUND": round, "TRUNC": math.trunc, "CEIL": math.ceil, "FLOOR": math.floor}[n](vals[0]))
         if n == "FRAC":
             return math.modf(vals[0])[0]
@@ -679,22 +726,26 @@ class Plc:
         if n == "LEN":
             return len(vals[0])
         if n in ("LEFT", "RIGHT"):
-            return vals[0][:vals[1]] if n == "LEFT" else vals[0][len(vals[0]) - vals[1]:]
+            k = max(0, vals[1])
+            return vals[0][:k] if n == "LEFT" else vals[0][max(0, len(vals[0]) - k):]
         if n == "MID":
             s, ln, p = arg("IN", "0"), arg("L", "1"), arg("P", "2")
-            return s[p - 1:p - 1 + ln]
+            return s[max(0, p - 1):max(0, p - 1 + ln)]
         raise SimError(f"can't simulate {c.target} (line {c.line}). Add  stub {c.target} = <value>  to the test if it doesn't matter here")
 
     # ---------- scan ----------
     def scan(self, dt):
         self.now += dt
-        obs = self.plc.ordered("OB")
-        start = [b for b in obs if "startup" in b.name.lower() or "startup" in b.attrs.get("s7_obtype", "").lower()]
-        cyc = [b for b in obs if b not in start]
-        cyc.sort(key=lambda b: (b.name.lower() != "main", b.name.lower()))
-        for b in (start if self.first else []) + cyc:
+        for b in cycle(self.plc, self.first):
             self.execute(b, self.struct([m for sec, m in b.locals() if sec in ("input", "output")], b), {})
         self.first = False
+
+
+def cycle(plc, first):
+    """The OBs one scan runs, in order."""
+    obs = plc.ordered("OB")
+    cyc = sorted((b for b in obs if ob_role(b) == "cyclic"), key=lambda b: (b.name.lower() != "main", b.name.lower()))
+    return ([b for b in obs if ob_role(b) == "startup"] if first else []) + cyc
 
 
 def convert(v, frm, to, line):

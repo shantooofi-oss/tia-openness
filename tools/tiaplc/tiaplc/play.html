@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:">
+<title>{{NAME}}</title>
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<header id="bar"></header>
+<div id="stop" role="alert" hidden></div>
+<main id="main">
+<section id="io" aria-label="Inputs and outputs"></section>
+<section id="mid">
+<nav id="tabs"></nav>
+<div id="screen" class="pane"></div>
+<div id="program" class="pane"></div>
+<div id="trend" class="pane"></div>
+<div id="why" class="pane"></div>
+</section>
+<section id="watch" aria-label="Watch table"></section>
+</main>
+<nav id="foot"></nav>
+<div id="pop" hidden></div>
+<dialog id="box"></dialog>
+<noscript>This page runs the program in your browser, so it needs JavaScript.</noscript>
+<script>
+const PACKED = "{{DATA}}";
+{{CODE}}
+</script>
+<p id="fine">{{DISCLAIMER}}</p>
+</body>
+</html>

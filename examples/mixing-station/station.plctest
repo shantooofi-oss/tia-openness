@@ -1,0 +1,73 @@
+program
+scan 100ms
+
+# The test moves the valves and the level itself, as the plant would
+test "a whole batch"
+  "stopOk" = true
+  "safetyOk" = true
+  "valveAClosed" = true
+  "valveBClosed" = true
+  "drainClosed" = true
+  run 2 scans
+  expect not "valveACmd" and not "runLamp"
+  "startPb" = true
+  run 2 scans
+  "startPb" = false
+  expect "valveACmd" and "runLamp"
+  "valveAClosed" = false
+  "valveAOpen" = true
+  "tankLevelRaw" = 11200
+  run 2 scans
+  expect "valveBCmd" and not "valveACmd"
+  "valveAOpen" = false
+  "valveAClosed" = true
+  "valveBClosed" = false
+  "valveBOpen" = true
+  "tankLevelRaw" = 19400
+  run 2 scans
+  expect "mixerCmd" and not "valveBCmd"
+  "valveBOpen" = false
+  "valveBClosed" = true
+  "mixerRunning" = true
+  run 9s
+  expect "drainCmd" and not "mixerCmd"
+  "mixerRunning" = false
+  "drainClosed" = false
+  "drainOpen" = true
+  "tankLevelRaw" = 0
+  run 2 scans
+  expect not "drainCmd" and "StationData".batches = 1
+
+test "losing the safety relay holds it, and it needs a new start"
+  "stopOk" = true
+  "safetyOk" = true
+  "valveAClosed" = true
+  "valveBClosed" = true
+  "drainClosed" = true
+  "startPb" = true
+  run 2 scans
+  expect "valveACmd"
+  "startPb" = false
+  "safetyOk" = false
+  run 1 scan
+  expect not "valveACmd"
+  "safetyOk" = true
+  run 1s
+  expect not "valveACmd" and "InstSequence".held
+  "startPb" = true
+  run 2 scans
+  expect "valveACmd"
+
+test "a valve that doesn't open is a fault"
+  "stopOk" = true
+  "safetyOk" = true
+  "valveAClosed" = true
+  "valveBClosed" = true
+  "drainClosed" = true
+  "startPb" = true
+  run 5s
+  expect "InstValveA".fault and not "valveACmd" and "alarmLamp"
+
+fuzz "nothing moves without the safety relay" 4000 scans
+  always "safetyOk" or not ("valveACmd" or "valveBCmd" or "drainCmd" or "mixerCmd")
+  always not ("valveACmd" and "valveBCmd")

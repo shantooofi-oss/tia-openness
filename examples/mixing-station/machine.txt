@@ -1,0 +1,16 @@
+# machine.txt: what the plant does. The simulator page reads this instead of real wiring.
+stopOk, safetyOk start on
+valveAClosed, valveBClosed, drainClosed start on
+
+valveAOpen   = valveACmd after 1s
+valveAClosed = NOT valveACmd after 1s
+valveBOpen   = valveBCmd after 1s
+valveBClosed = NOT valveBCmd after 1s
+drainOpen    = drainCmd after 1s
+drainClosed  = NOT drainCmd after 1s
+mixerRunning = mixerCmd after 500ms
+
+tankLevelRaw stays 0..27648
+tankLevelRaw rises 1400/s while valveAOpen
+tankLevelRaw rises 1000/s while valveBOpen
+tankLevelRaw falls 1800/s while drainOpen

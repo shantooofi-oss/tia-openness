@@ -1,0 +1,13 @@
+TYPE "typeStationView"
+VERSION : 0.1
+   STRUCT
+      emptyPixels : Int := 320;           // empty part of the tank on the screen
+      levelLiters : Int;
+      stateText : String[40];
+      stateColor : Int;                   // 0 idle, 1 running, 2 held
+      valveAColor : Int;                  // 0 closed, 1 open, 2 moving, 3 fault
+      valveBColor : Int;
+      drainColor : Int;
+      mixerColor : Int;
+   END_STRUCT;
+END_TYPE

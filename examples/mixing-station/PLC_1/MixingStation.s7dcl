@@ -1,0 +1,50 @@
+﻿{
+    S7_EditorMode := "SCL";
+    S7_Optimized := "TRUE";
+    S7_Version := "0.1"
+}
+ORGANIZATION_BLOCK "MixingStation"
+    { S7_Language := "SCL" }
+    NETWORK
+        // The recipe comes from the screen, so it's limited here
+        "StationData".litersA := LIMIT(MN := 10, IN := "StationData".litersA, MX := 90);
+        "StationData".litersB := LIMIT(MN := 10, IN := "StationData".litersB, MX := 80);
+        "StationData".mixSeconds := LIMIT(MN := 1, IN := "StationData".mixSeconds, MX := 600);
+
+        "InstLevel"(rawValue := "tankLevelRaw", config := "StationData".levelConfig, status := "StationData".level);
+
+        "InstInterlocks"(stopOk := "stopOk", safetyOk := "safetyOk", levelSignalBad := "StationData".level.badSignal, levelHighHigh := "StationData".level.highHigh,
+                         faultA := "InstValveA".fault, faultB := "InstValveB".fault, faultDrain := "InstDrain".fault, faultMixer := "InstMixer".fault,
+                         permissive => "StationData".permissive, deviceFault => "StationData".deviceFault);
+
+        "InstSequence"(start := "startPb" OR "StationData".startCmd, stopOk := "stopOk" AND NOT "StationData".stopCmd, permissive := "StationData".permissive,
+                       level := "StationData".level.value, amountA := INT_TO_REAL("StationData".litersA), amountB := INT_TO_REAL("StationData".litersB),
+                       mixTime := DINT_TO_TIME(INT_TO_DINT("StationData".mixSeconds) * 1000), running => "runLamp");
+        IF "InstSequence".batchDone THEN
+            "StationData".batches := "StationData".batches + 1;
+        END_IF;
+
+        "InstValveA"(openRequest := "InstSequence".openA, interlockOk := "StationData".permissive, openFeedback := "valveAOpen", closedFeedback := "valveAClosed",
+                     resetPb := "resetPb" OR "StationData".resetCmd, travelTime := T#4s, openCmd => "valveACmd");
+        "InstValveB"(openRequest := "InstSequence".openB, interlockOk := "StationData".permissive, openFeedback := "valveBOpen", closedFeedback := "valveBClosed",
+                     resetPb := "resetPb" OR "StationData".resetCmd, travelTime := T#4s, openCmd => "valveBCmd");
+        "InstDrain"(openRequest := "InstSequence".openDrain, interlockOk := "StationData".permissive, openFeedback := "drainOpen", closedFeedback := "drainClosed",
+                    resetPb := "resetPb" OR "StationData".resetCmd, travelTime := T#4s, openCmd => "drainCmd");
+        "InstMixer"(startPb := "InstSequence".runMixer, stopOk := "InstSequence".runMixer, interlockOk := "StationData".permissive, runFeedback := "mixerRunning",
+                    resetPb := "resetPb" OR "StationData".resetCmd, runCmd => "mixerCmd");
+
+        "InstAlarm"(condition := "InstInterlocks".alarm, ackPb := "resetPb" OR "StationData".resetCmd, delayTime := T#200ms, lamp => "alarmLamp");
+
+        // Everything the screen shows
+        "StationView"(state := "InstSequence".state, running := "InstSequence".running, held := "InstSequence".held, liters := "StationData".level.value, view := "StationData".view);
+        "StationData".view.valveAColor := "ValveColor"(cmd := "valveACmd", isOpen := "InstValveA".isOpen, isClosed := "InstValveA".isClosed, fault := "InstValveA".fault);
+        "StationData".view.valveBColor := "ValveColor"(cmd := "valveBCmd", isOpen := "InstValveB".isOpen, isClosed := "InstValveB".isClosed, fault := "InstValveB".fault);
+        "StationData".view.drainColor := "ValveColor"(cmd := "drainCmd", isOpen := "InstDrain".isOpen, isClosed := "InstDrain".isClosed, fault := "InstDrain".fault);
+        "StationData".view.mixerColor := "ValveColor"(cmd := "mixerCmd", isOpen := "mixerRunning", isClosed := NOT "mixerRunning", fault := "InstMixer".fault);
+
+        // Buttons of the screen count once
+        "StationData".startCmd := FALSE;
+        "StationData".stopCmd := FALSE;
+        "StationData".resetCmd := FALSE;
+    END_NETWORK
+END_ORGANIZATION_BLOCK

@@ -191,11 +191,17 @@ start | Plant
         self.assertNotIn("hunter2", cpu)
         with open(self.files("Reviews/*/settings/channels.txt")[0]) as f:
             self.assertIn("OperatingRange=11", f.read())
+        with open(self.files("Reviews/*/HMI_HMI_RT_1/screens/InGroup.txt")[0]) as f:
+            self.assertIn("look: BackColor=#FF2E9E5B | ForeColor=#00000000 | BorderWidth=2 | Font.Size=18 | Font.Weight=Bold", f.read())
         zips = self.files("Reviews/*.zip")
         self.assertEqual(len(zips), 1)
         r = subprocess.run([sys.executable, "-m", "tiaplc", "review", zips[0]], cwd=os.path.join(ROOT, "tiaplc"), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("settings/channels.txt", r.stdout)
+        page = os.path.join(self.home.name, "play.html")
+        r = subprocess.run([sys.executable, "-m", "tiaplc", "play", zips[0], "-o", page], cwd=os.path.join(ROOT, "tiaplc"), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("2 screen(s)", r.stderr)
 
 
 if __name__ == "__main__":

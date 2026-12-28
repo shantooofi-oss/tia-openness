@@ -1,0 +1,20 @@
+﻿FUNCTION "ScaleLinear" : Real
+TITLE = Raw analog value to engineering units
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      rawValue : Int;
+      rawLow : Int;
+      rawHigh : Int;
+      scaledLow : Real;
+      scaledHigh : Real;
+   END_VAR
+BEGIN
+   // Same raw limits would divide by 0, so return the low end instead
+   IF #rawHigh = #rawLow THEN
+      #ScaleLinear := #scaledLow;
+   ELSE
+      #ScaleLinear := #scaledLow + (INT_TO_REAL(#rawValue) - INT_TO_REAL(#rawLow)) * (#scaledHigh - #scaledLow)
+                      / (INT_TO_REAL(#rawHigh) - INT_TO_REAL(#rawLow));
+   END_IF;
+END_FUNCTION

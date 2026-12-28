@@ -1,0 +1,27 @@
+DATA_BLOCK "StationData"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+   VAR
+      levelConfig : "typeAnalogConfig";
+      level : "typeAnalogStatus";
+      startCmd : Bool;                    // from the screen, used once and cleared by the PLC
+      stopCmd : Bool;
+      resetCmd : Bool;
+      litersA : Int := 80;                // recipe, set on the screen
+      litersB : Int := 60;
+      mixSeconds : Int := 8;
+      permissive : Bool;                  // everything is there to run a batch
+      deviceFault : Bool;                 // a valve or the mixer has a fault
+      batches : DInt;
+      page : Int := 1;                    // 1 station, 2 recipe
+      view : "typeStationView";
+   END_VAR
+BEGIN
+   levelConfig.scaledHigh := 200.0;
+   levelConfig.limitHighHigh := 190.0;
+   levelConfig.limitHigh := 180.0;
+   levelConfig.limitLow := 4.0;
+   levelConfig.limitLowLow := 2.0;
+   levelConfig.delayTime := T#1s;
+END_DATA_BLOCK
