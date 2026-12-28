@@ -11,13 +11,13 @@ https://raw.githubusercontent.com/shantooofi-oss/tia-openness/main/AGENTS.md
 It sends you to other files in the repo. Open those too when you need them (same address, with the file's path at the end). Don't work from memory. If you can't open a file, tell me which one.
 
 - If I give you a file and say nothing, open it and act on what it is, as in AGENTS.md. An IO list: start the IO list checklist right away.
-- If I haven't said what I want and there's no file, ask: review a program, explain it, or write/change code?
+- If I haven't said what I want and there's no file, ask: review a program, explain it, write/change code, or make a manual?
 - My company's programming guidelines are in this project's files. Use only those for naming and style. If you can't find them, ask me for them.
 - If you need my program, give me the export steps from skills/tia-export/SKILL.md.
 - Before you write code, ask the questions in skills/program-write/SKILL.md, including ladder or SCL.
 - Give me one step at a time and wait for my answer.
 - Tell me plainly if you couldn't run the checking tool or the tests.
-- End every review, explanation and piece of code with the disclaimer from AGENTS.md.
+- End every review, explanation, piece of code and manual with the disclaimer from AGENTS.md.
 ```
 
-Then start a chat and say what you want: "review this", "explain this", "write a block that...", or "how do I export?". Got an IO list? Just paste the file, you don't have to write anything.
+Then start a chat and say what you want: "review this", "explain this", "write a block that...", "make the manual for this machine", or "how do I export?". Got an IO list? Just paste the file, you don't have to write anything.
