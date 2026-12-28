@@ -19,6 +19,7 @@ examples:
   python tiaplc.pyz check   MyNewBlocks/
   python tiaplc.pyz test    MyNewBlocks/
   python tiaplc.pyz play    MyProject_20261214.zip -o play.html
+  python tiaplc.pyz manual  MyProject.zip manual.md -o manual.pdf
   python tiaplc.pyz pack    MyNewBlocks/ -o MyJob.txt --plc PLC_1
   python tiaplc.pyz guidelines --new -o my-guidelines.md
   python tiaplc.pyz guidelines my-guidelines.md
@@ -69,6 +70,10 @@ def main(argv=None):
     p.add_argument("--block", help="run one FB or FC on its own")
     p.add_argument("--machine", help="what the machine does with the outputs (default: machine.txt in the files, else guessed from the tag names)")
     p.add_argument("--scan", type=int, default=100, help="scan time in ms (default 100)")
+    p = cmd("manual", "make the customer's manual as a PDF: manual.md has the words, the pictures and numbers come from the program")
+    p.add_argument("input", nargs="+", help="an export, a job file or a folder, and manual.md. More files go on top, for example an SDBuild screen file")
+    p.add_argument("--draft", action="store_true", help="write a first manual.md with everything the program knows, and ??? where somebody has to write")
+    p.add_argument("--machine", help="what the machine does with the outputs (default: machine.txt in the files)")
     p = cmd("pack", "bundle a folder of blocks into one SDBuild job file")
     p.add_argument("input")
     p.add_argument("--plc", default="PLC_1", help="PLC name for blocks that aren't in a PLC folder")
@@ -274,6 +279,41 @@ def do_play(a):
     say += [f"Not simulated: {what}" + (f" ({'; '.join(where[:4])})" if where else "") for what, where in d["notes"]] + d["warn"]
     sys.stderr.write("\n".join(say) + "\n")
     return 0, html
+
+
+# ---------- manual ----------
+def do_manual(a):
+    from . import manual
+    for p in a.input:
+        if not os.path.exists(p):
+            raise FileNotFoundError(2, "", p)
+    words = [p for p in a.input if p.lower().endswith(".md")]
+    code = [p for p in a.input if p not in words]
+    if not code:
+        code = [os.path.dirname(os.path.abspath(words[0]))]
+    prj = load(*code)
+    if a.draft:
+        return 0, manual.draft(prj)
+    if len(words) != 1:
+        raise ValueError("Give it one manual.md with the words. To start one:  tiaplc manual export.zip --draft -o manual.md")
+    machine = None
+    if a.machine:
+        with open(a.machine, encoding="utf-8-sig") as f:
+            machine = f.read()
+    with open(words[0], encoding="utf-8-sig") as f:
+        m = manual.Manual(prj, f.read(), os.path.dirname(os.path.abspath(words[0])), machine)
+    page, out = m.html(), a.out or "manual.pdf"
+    a.out = None
+    text = m.report()
+    if m.wrong:
+        return 1, text + "\nNo manual made. Fix what doesn't match first.\n"
+    if out.lower().endswith(".pdf") and not manual.pdf(page, out):
+        out = out[:-4] + ".html"
+        text += "\nNo Chrome or Edge here to make the PDF. Open the HTML file in one and print it to PDF: no margins, background graphics on.\n"
+    if not out.lower().endswith(".pdf"):
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(page)
+    return 0, text + f"\nWrote {out}\n"
 
 
 # ---------- pack ----------

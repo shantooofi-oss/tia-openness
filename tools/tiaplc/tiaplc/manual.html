@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>{{TITLE}}, {{SUBTITLE}}</title>
+<style>{{FONTS}}{{VARS}}
+{{CSS}}</style>
+</head>
+<body>
+<section class="sheet cover">
+  <div class="top">{{LOGO}}<h1>{{TITLE}}</h1><p class="sub">{{SUBTITLE}}</p></div>
+  <div class="low"><div class="pic">{{COVER}}</div><dl>{{FACTS}}</dl></div>
+</section>
+<div id="flow" hidden>
+<nav><h2 class="plain">Contents</h2><ol class="toc">{{TOC}}</ol></nav>
+<div id="text">
+{{BODY}}
+<p class="fine">{{DISCLAIMER}}</p>
+</div>
+</div>
+<template id="page"><section class="sheet"><header><span class="ch"></span></header><main></main><footer><span>{{RUN}}</span><b></b></footer></section></template>
+<script>{{JS}}</script>
+</body>
+</html>

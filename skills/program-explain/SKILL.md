@@ -19,7 +19,7 @@ No export yet? Give them the card in `skills/tia-export/SKILL.md`.
 | Why won't X start? Why is X on? | Cause trace | `why export.zip "X" --depth 4` |
 | What happens if I change X? | Impact | `why` ("Used in"), then each reader |
 | What changed since last time? | Change list | `diff old.zip new.zip` |
-| I need this documented | Handover document | `explain`, layout below |
+| I need a manual or a handover document | The manual, a PDF | `skills/manual/SKILL.md` |
 
 If it's not clear who it's for, ask once: engineer, technician or operator? Then keep to their level. Operators get no tag names, technicians get tags and addresses, engineers get block names and logic.
 
@@ -66,12 +66,10 @@ If it's not clear who it's for, ask once: engineer, technician or operator? Then
 <Odd things, things that look wrong (say "worth a review"), what couldn't be seen.>
 ```
 
-For a **handover document**, add: hardware list, IO list with a plain description per signal, alarm list with cause and what to do, settings the operator can change with their limits, and open points.
-
 For a **change list**, group by what it means ("the pump now also stops on low pressure"), then the block and network. Point out changed interlocks, timers and outputs first.
 
 ## 5. If you find a problem on the way
 
 Finish the explanation, then say it in one or two lines and offer a review. Don't turn an explanation into a list of complaints.
 
-End the overview, handover document or change list with the disclaimer from `AGENTS.md`. A quick answer in the chat doesn't need it.
+End the overview or change list with the disclaimer from `AGENTS.md`. A quick answer in the chat doesn't need it.

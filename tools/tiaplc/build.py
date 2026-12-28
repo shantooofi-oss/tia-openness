@@ -31,6 +31,9 @@ def pyz():
             if n.endswith((".py", ".js", ".css", ".html")):
                 with open(os.path.join(HERE, "tiaplc", n), encoding="utf-8") as f:
                     files["tiaplc/" + n] = f.read()
+        for n in sorted(os.listdir(os.path.join(HERE, "tiaplc", "fonts"))):
+            with open(os.path.join(HERE, "tiaplc", "fonts", n), "rb") as f:
+                files["tiaplc/fonts/" + n] = f.read()
         for n, text in files.items():
             info = zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED

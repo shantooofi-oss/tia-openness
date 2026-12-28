@@ -91,7 +91,7 @@ stateDiagram-v2
 | STATE_DRAIN (30) | STATE_IDLE (0) | NOT #levelLow |
 | STATE_DRAIN (30) | STATE_FAULT (90) | NOT (NOT #levelLow) AND #instStepTimer.Q |
 | STATE_FAULT (90) | STATE_IDLE (0) | #resetPb |
-| any | STATE_FAULT (90) | always |
+| any | STATE_FAULT (90) | #statState is any other number |
 | any | STATE_IDLE (0) | NOT #stopOk AND #statState <> #STATE_FAULT |
 
 ### Blocks

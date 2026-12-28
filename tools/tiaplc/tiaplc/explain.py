@@ -18,6 +18,7 @@ class Machine:
         self.handled, self.ranges, self.names = [], [], {}
         self.has_else = False
         self.transitions = []
+        self.back = []               # states that go on to a remembered state, not to a fixed one
         self.targets = []
         self.open = False            # set from something other than a constant
         self.outside = False         # also written from another block
@@ -62,6 +63,8 @@ def state_from(an, block, var, conds, wires, names):
                     frm = const(an, block, c[2][0], names)
                 elif c[2]:
                     frm = [const(an, block, x, names) for x in c[2] if not isinstance(x, tuple)]
+                else:
+                    rest.append(f"{show(c[1])} is any other number")
                 continue
             rest.append(f"{show(c[1])} = " + ("other" if c[2] is None else "/".join(show(x) if not isinstance(x, tuple) else show(x[0]) + ".." + show(x[1]) for x in c[2])))
             continue
@@ -127,7 +130,10 @@ def machines(plc, an):
                     if isinstance(s, Assign) and s.kind != "wire" and path_of(s.target) == var:
                         v = const(an, b, s.value, m.names)
                         if v is None:
-                            m.open = m.open or not (isinstance(s.value, Ref) and path_of(s.value) == var)
+                            if not (isinstance(s.value, Ref) and path_of(s.value) == var):
+                                m.open = True
+                                frm, _ = state_from(an, b, var, conds, wires, m.names)
+                                m.back += [f for f in (frm if isinstance(frm, list) else [frm]) if f is not None and f not in m.back]
                             continue
                         frm, rest = state_from(an, b, var, conds, wires, m.names)
                         for f in frm if isinstance(frm, list) else [frm]:

@@ -832,8 +832,10 @@ class Result:
         return self.error is None
 
 
-def run_tests(plc, text, seed=None, machine=None):
-    """Runs one .plctest file. machine is the text of machine.txt, for files that say 'machine'. Returns a list of Result."""
+def run_tests(plc, text, seed=None, machine=None, watch=None):
+    """Runs one .plctest file. machine is the text of machine.txt, for files that say 'machine'. Returns a list of Result.
+
+    watch: an object with start(unit), step() after every scan and moment(name). The manual takes its pictures with it."""
     from .machine import Machine, Timeline, id_of
     from .parser import ParseError, Parser
     an = Analysis(plc)
@@ -877,6 +879,8 @@ def run_tests(plc, text, seed=None, machine=None):
             plant = u.machine = Machine(u, machine) if closed else None
             log = Timeline(u)
             res.log = log.lines
+            if watch:
+                watch.start(u)
 
             def expr(s, ln):
                 try:
@@ -909,6 +913,8 @@ def run_tests(plc, text, seed=None, machine=None):
                 u.scan(dt)
                 if kind == "test":
                     log.look()
+                if watch:
+                    watch.step()
                 for ln, s, e in always:
                     v = u.sim.value(u.frame(), e)
                     if v is not True:
@@ -928,7 +934,10 @@ def run_tests(plc, text, seed=None, machine=None):
             for ln, w, s in body:
                 if w == "always":
                     continue
-                if w == "release":
+                if w == "moment":
+                    if watch:
+                        watch.moment(s.partition(" ")[2].strip().strip('"'))
+                elif w == "release":
                     slot = u.sim.slot(u.frame(), expr(s.partition(" ")[2], ln))
                     if plant is None or id_of(slot) not in plant.driven:
                         raise SimError(f"line {ln}: the machine doesn't move {s.partition(' ')[2]}")

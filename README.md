@@ -6,9 +6,12 @@ Gives any AI (Claude, Grok, ChatGPT...) what it needs to work on Siemens TIA Por
 |---|---|---|
 | **Review** | A report: faults, breaks of your guidelines, exactly what to change | "Review this project" |
 | **Explain** | What a program does, how the sequence runs, why an output won't come on, what changed | "Explain this project", "Why won't the pump start?" |
+| **Manual** | A PDF for the customer or the operators | "Make the manual for this machine" |
 | **Write** | New or changed PLC code in ladder or SCL, checked and tested before it goes into TIA | "Write a block that...", "Fix finding M2" |
 
 **Before you get any code, the AI runs it.** It simulates your machine around the program (valves that open, a tank that fills), plays a whole cycle, breaks things on purpose, and fixes what goes wrong first. No PLC or PLCSIM needed.
+
+**It makes the manual for your customer.** A PDF with your real screens, how to run the machine, every step and what moves it on, and what each alarm means and how to clear it. The tool compares the steps, buttons, numbers and alarms with the program and won't make the PDF while one of them doesn't match. See [an example](examples/mixing-station/manual.pdf).
 
 ## Get your project out of TIA
 
@@ -90,6 +93,7 @@ skills/
   program-explain/       Explain mode
   program-write/         Write mode, ladder and SCL syntax
   simulate/              how the AI runs a program with a simulated machine
+  manual/                the customer's manual, as a PDF
   io-list/               from an IO list in any format to tags and IO cards
   company-guidelines/            how the AI uses the guidelines you post to it
   openness-ref/          proven TIA Openness calls and fixes
@@ -99,8 +103,8 @@ tools/
   tiaplc/                    analyzer and PLC simulator (Python)
   mock-tia/                  pretend TIA for testing the tools
 templates/                   ready blocks with tests
-examples/                    a mixing station with its simulated machine, and what the output looks like
-docs/                        your guidelines, list of checks, how to write tests, sources
+examples/                    a mixing station with its simulated machine and its manual, and what the output looks like
+docs/                        your guidelines, list of checks, how to write tests and manuals, sources
 ```
 
 ## What's proven
@@ -117,6 +121,7 @@ docs/                        your guidelines, list of checks, how to write tests
 | Simulated machine | New (2026-12-28). Ran the mixing station and a practice plant with 30 tanks through whole batches and faults, and found real mistakes in the second one. Not used on a real job, and not compared with PLCSIM or a real CPU yet |
 | Optional page to click through a program | Same results as the simulator on the templates, the mixing station and 1,400 random programs. Tried in Chrome |
 | Mixing station demo | Passes the check and its tests in the simulator. Not compiled in TIA yet |
+| Manual | New (2026-12-28). Made one for the mixing station and one for a practice plant with 30 tanks (all 37 alarms and messages in it came up in a run). No customer has used one yet |
 | IO list | New (2026-12-28). The IO cards in the parts list went into a TIA V21 project. The steps haven't been used on a real job's list yet |
 | Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |
 | Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). Not run on a machine |
