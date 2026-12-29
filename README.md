@@ -121,7 +121,7 @@ docs/                        your guidelines, list of checks, how to write tests
 | Part | State |
 |---|---|
 | TiaExport 0.2.0 | Ran in TIA V21 on two test projects |
-| TiaExport 0.3 | CPU settings, module channels and HMI bindings ran in TIA V21 (2026-12-23). Software units, screen groups and HMI alarms are only tested against the mock. Version 0.5 exported a practice plant with 30 tanks on 2026-12-29: 161 blocks and data types, one screen with its colors and fonts, 0 failed. PLC constants are new in 0.6 and only tested against the mock |
+| TiaExport 0.3 | CPU settings, module channels and HMI bindings ran in TIA V21 (2026-12-23). Software units, screen groups and HMI alarms are only tested against the mock. Version 0.5 exported a practice plant with 30 tanks on 2026-12-29: 161 blocks and data types, one screen with its colors and fonts, 0 failed. Version 0.6 added the PLC constants, on the same project |
 | `export.cmd` | Ran on a real PC with TIA V21 (2026-12-29): downloaded, built and exported an empty project and a practice plant with 30 tanks. Updating, errors and folders with spaces are only tested in a Windows emulator |
 | SDBuild `build`, `export`, `hmi` | Ran in TIA V21. The newest `build` made the template project on 2026-12-23 |
 | SDBuild `add` | Ran in TIA V21 on a test project (2026-12-23): dry run, replacing a ladder and an SCL block, backup, new tag. New data types and constants ran on 2026-12-28. Not tried yet: replacing blocks in folders or data types, more than one PLC. Use `--dry` first |
