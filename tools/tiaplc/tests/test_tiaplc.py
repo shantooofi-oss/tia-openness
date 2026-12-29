@@ -4,6 +4,7 @@ import io
 import os
 import random
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -460,6 +461,29 @@ class Cli(unittest.TestCase):
             self.go("pack", d, "-o", job)
             with open(job) as f:
                 self.assertIn("@@@ PLC_1/constants.txt", f.read())
+
+    def test_a_packed_block_runs_its_own_tests(self):
+        """A library block: one file with the code, and its tests under it."""
+        with tempfile.TemporaryDirectory() as d:
+            src, lib = os.path.join(d, "src"), os.path.join(d, "lib")
+            os.mkdir(src)
+            os.mkdir(lib)
+            for n in ("MotorStarter.s7dcl", "MotorStarter.s7res"):
+                shutil.copy(os.path.join(TEMPLATES, n), src)
+            block = os.path.join(lib, "MotorStarter.txt")
+            self.go("pack", src, "-o", block)
+            with open(os.path.join(TEMPLATES, "MotorStarter.plctest"), encoding="utf-8-sig") as f:
+                tests = f.read()
+            with open(block, "a", encoding="utf-8") as f:
+                f.write("@@@ MotorStarter.plctest\n" + tests)
+            with open(os.path.join(lib, "Other.plctest"), "w") as f:       # belongs to another block in the library
+                f.write('unit Other\ntest "t"\n run 1 scan\n')
+            code, text = self.go("test", block)
+            self.assertEqual(code, 0, text)
+            self.assertIn("4 of 4 tests passed", text)
+            with open(block, "a", encoding="utf-8") as f:
+                f.write('\ntest "wrong on purpose"\n  run 1 scan\n  expect runCmd\n')
+            self.assertEqual(self.go("test", block)[0], 1)
 
     def test_packed_job_is_the_same_program(self):
         with tempfile.TemporaryDirectory() as d:

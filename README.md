@@ -98,14 +98,14 @@ skills/
   new-project/               questions, plan, approval, hardware checklist, going on later
   team/                      several agents: one writes, one tests without seeing the code, one reviews
   library/                   your own proven blocks and fixed mistakes, kept in your AI's project
-  program-review/        Review mode
-  program-explain/       Explain mode
-  program-write/         Write mode, ladder and SCL syntax
-  simulate/              how the AI runs a program with a simulated machine
-  manual/                the customer's manual, as a PDF
-  io-list/               from an IO list in any format to tags and IO cards
-  company-guidelines/            how the AI uses the guidelines you post to it
-  openness-ref/          proven TIA Openness calls and fixes
+  program-review/            Review mode
+  program-explain/           Explain mode
+  program-write/             Write mode, ladder and SCL syntax
+  simulate/                  how the AI runs a program with a simulated machine
+  manual/                    the customer's manual, as a PDF
+  io-list/                   from an IO list in any format to tags and IO cards
+  company-guidelines/        how the AI uses the guidelines you post to it
+  openness-ref/              proven TIA Openness calls and fixes
 tools/
   TiaExport/                 read-only export of the open project (C#)
   SDBuild/                   builds projects, adds blocks, makes HMI screens (C#, changes projects)
