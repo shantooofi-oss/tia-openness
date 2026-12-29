@@ -36,7 +36,7 @@ using Siemens.Engineering.SW.Types;
 static partial class Program
 {
     const string ApiPath = @"C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48";
-    const string ToolVersion = "0.5.0";
+    const string ToolVersion = "0.6.0";
     static readonly string ReviewsDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Openness", "Reviews");
     static readonly List<string> LogLines = new List<string>();
@@ -85,7 +85,7 @@ static partial class Program
             WriteHardware(project, outDir);
 
             var plcs = FindPlcs(project);
-            if (plcs.Count == 0) Log("No PLC found.");
+            if (plcs.Count == 0) Log("No PLC found. If there should be one, check that the right project is open in TIA.");
 
             int ok = 0, fail = 0;
             foreach (var plc in plcs)
@@ -95,6 +95,7 @@ static partial class Program
                 Log($"PLC: {plc.Name}");
 
                 WriteTags(plc, plcDir);
+                WriteConstants(plc, plcDir);
 
                 foreach (var (type, rel) in AllTypes(plc.TypeGroup, ""))
                     Count(TryExport(() => type.ExportAsDocuments(new DirectoryInfo(Dir(plcDir, rel)), type.Name),
@@ -216,6 +217,26 @@ static partial class Program
                 lines.Add($"{table.Name} | {t.Name} | {t.DataTypeName} | {t.LogicalAddress}");
         File.WriteAllLines(Path.Combine(plcDir, "tags.txt"), lines);
         Log($"  tags.txt: {lines.Count} tag(s)");
+    }
+
+    // Every PLC user constant: Table | Name | DataType | Value. Same format as SDBuild's constants.txt.
+    // Blocks use them for array sizes, so without them nobody can tell how long an array is.
+    static void WriteConstants(PlcSoftware plc, string plcDir)
+    {
+        try
+        {
+            var lines = new List<string>();
+            foreach (var table in AllTagTables(plc.TagTableGroup))
+            {
+                var constants = TryGet(table, "UserConstants");     // by name, so another API version can't stop the tool from compiling
+                if (constants == null) throw new Exception("this TIA version doesn't show them");
+                foreach (var c in Items(constants))
+                    lines.Add($"{table.Name} | {TryGet(c, "Name")} | {TryGet(c, "DataTypeName")} | {TryGet(c, "Value")}");
+            }
+            if (lines.Count > 0) File.WriteAllLines(Path.Combine(plcDir, "constants.txt"), lines);
+            Log($"  constants.txt: {lines.Count} constant(s)");
+        }
+        catch (Exception ex) { Log("  constants not exported: " + Unwrap(ex).Message); }
     }
 
     // ---------- tree walkers (same as SDBuild) ----------
