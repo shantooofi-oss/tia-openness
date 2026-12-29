@@ -85,7 +85,9 @@ namespace Siemens.Engineering
             folder.Blocks.L.Add(new SW.Blocks.FB { Name = "MotorControl", Number = 5, Parent = folder, ProgrammingLanguage = Mode == "failsafe" ? SW.Blocks.ProgrammingLanguage.F_LAD : SW.Blocks.ProgrammingLanguage.LAD, Text = "FUNCTION_BLOCK \"MotorControl\"\nBEGIN\n// OLD\nEND_FUNCTION_BLOCK\n" });
             plc.BlockGroup.Blocks.L.Add(new SW.Blocks.OB { Name = "Main", Number = 1, Parent = plc.BlockGroup, Text = "ORGANIZATION_BLOCK \"Main\"\nBEGIN\nEND_ORGANIZATION_BLOCK\n" });
             plc.TypeGroup.Types.L.Add(new SW.Types.PlcType { Name = "typeOld", Parent = plc.TypeGroup, Text = "TYPE \"typeOld\" : STRUCT a : Bool; END_STRUCT; END_TYPE\n" });
-            plc.TagTableGroup.TagTables.Create("Default tag table").Tags.Create("startPb", "Bool", "%I0.0");
+            var tags = plc.TagTableGroup.TagTables.Create("Default tag table");
+            tags.Tags.Create("startPb", "Bool", "%I0.0");
+            tags.UserConstants.L.Add(new SW.Tags.PlcUserConstant { Name = "LINE_LAST", DataTypeName = "Int", Value = "3" });
             var unit = new SW.Units.PlcUnit { Name = "Line" };
             unit.BlockGroup.Blocks.L.Add(new SW.Blocks.FC { Name = "UnitBlock", Number = 9, Parent = unit.BlockGroup, Text = "FUNCTION \"UnitBlock\" : Void\nBEGIN\nEND_FUNCTION\n" });
             plc.Services[typeof(SW.Units.PlcUnitProvider)] = new SW.Units.PlcUnitProvider(unit);

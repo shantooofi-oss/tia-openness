@@ -184,6 +184,8 @@ start | Plant
         for f in ("*/hardware.txt", "*/PLC_1/Motors/MotorControl.s7dcl", "*/PLC_1/Unit_Line/UnitBlock.s7dcl", "*/HMI_HMI_RT_1/screens/InGroup.txt",
                   "*/HMI_HMI_RT_1/DiscreteAlarms.txt", "*/settings/channels.txt"):
             self.assertTrue(self.files("Reviews/" + f), f)
+        with open(self.files("Reviews/*/PLC_1/constants.txt")[0]) as f:
+            self.assertEqual(f.read().strip(), "Default tag table | LINE_LAST | Int | 3")
         with open(self.files("Reviews/*/settings/PLC_1_cpu.txt")[0]) as f:
             cpu = f.read()
         self.assertIn("PutGetAllowed | False", cpu)

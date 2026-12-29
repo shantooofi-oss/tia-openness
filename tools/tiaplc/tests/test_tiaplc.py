@@ -462,6 +462,24 @@ class Cli(unittest.TestCase):
             with open(job) as f:
                 self.assertIn("@@@ PLC_1/constants.txt", f.read())
 
+    def test_diff_start_values_constants_and_times(self):
+        old = {"PLC_1/constants.txt": "Sizes | LAST | Int | 2\n",
+               "PLC_1/a.scl": ('TYPE "typeTank"\nSTRUCT\n number : Int;\n limit : Real := 90.0;\nEND_STRUCT;\nEND_TYPE\n'
+                               'DATA_BLOCK "Data"\nVAR\n tanks : Array[0.."LAST"] of "typeTank";\n waitTime : Time := T#60s;\nEND_VAR\nBEGIN\n'
+                               'tanks[0].number := 0;\ntanks[1].number := 1;\ntanks[1].limit := 10.0;\nEND_DATA_BLOCK\n'
+                               'FUNCTION_BLOCK "Unit"\nVAR\n t : TON_TIME;\nEND_VAR\nBEGIN\n#t(IN := TRUE, PT := T#5s);\nEND_FUNCTION_BLOCK\n')}
+        # how TIA writes the same thing back: no start values that are the default, other time text
+        same = {k: v.replace("tanks[0].number := 0;\n", "").replace("T#60s", "T#1M").replace("T#5s", "T#5S").replace(":= 10.0", ":= 1.0E1") for k, v in old.items()}
+        self.assertIn("No difference", explain.compare(project(old), project(same)))
+        new = {"PLC_1/constants.txt": "Sizes | LAST | Int | 3\n",
+               "PLC_1/a.scl": old["PLC_1/a.scl"].replace("tanks[1].number := 1", "tanks[1].number := 7").replace("tanks[1].limit := 10.0;\n", "").replace("T#5s", "T#6s")}
+        text = explain.compare(project(old), project(new))
+        for x in ("tanks[1].number: 1 -> 7", "tanks[1].limit: 10.0 -> 90.0", "Constant **LAST**: 2 -> 3", "T#6S"):
+            self.assertIn(x, text)
+        self.assertNotIn("tanks[0]", text)
+        del new["PLC_1/constants.txt"]
+        self.assertIn("weren't compared", explain.compare(project(old), project(new)))
+
     def test_a_packed_block_runs_its_own_tests(self):
         """A library block: one file with the code, and its tests under it."""
         with tempfile.TemporaryDirectory() as d:

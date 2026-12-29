@@ -1,4 +1,6 @@
 """Turns a program into something a person can read: call tree, sequences, IO list, and 'why is this on?'"""
+import re
+
 from .analysis import Analysis, ref_text, show, simple_kind, unwire, path_of, overlap, place
 from .ast import Assign, Bin, Call, CallS, Case, If, Lit, Ref, Un, walk_expr, walk_stmts
 
@@ -426,6 +428,59 @@ def refs(e, wires):
 
 
 # ---------- compare two versions ----------
+TIME_TEXT = re.compile(r"(?<![\w\"#])(?:LTIME|TIME|LT|T|S5TIME|S5T)#[\w.]+", re.I)
+
+
+def start_value(e):
+    """What a start value is, not how it's written: TIA turns T#5s into T#5S and 1.0E1 into 10.0."""
+    if isinstance(e, Lit) and isinstance(e.value, (bool, int, float, str)):
+        return e.value
+    return show(e).lower()
+
+
+def start_values(plc, b):
+    """Start values a data block sets itself: path -> (path as written, value as text, value)"""
+    return {path_of(r): (ref_text(r), show(v), start_value(v), r) for r, v in b.inits if not (isinstance(v, Lit) and isinstance(v.value, (list, tuple, dict)))}
+
+
+def default_of(plc, b, r):
+    """Start value from the data type, for a member the data block doesn't set. None if it can't be found."""
+    an = Analysis(plc)
+    members = b.members
+    if not members and b.instance_of:
+        owner = plc.block(b.instance_of) or plc.types.get(b.instance_of.lower())
+        members = [m for _, m in owner.locals()] + list(owner.members) if owner else []
+    typ, init = None, None
+    for kind, n in [("m", r.name)] + list(r.parts):
+        if kind == "i":
+            typ, init = typ.elem if typ else None, None
+            continue
+        m = next((m for m in (members if typ is None else an.members_of(typ)) if m.name.lower() == str(n).lower()), None)
+        if m is None:
+            return None
+        typ, init = m.type, m.init
+    if init is not None:
+        return show(init), start_value(init)
+    name = typ.name.upper() if typ else ""
+    if name == "BOOL":
+        return "FALSE", False
+    if name.startswith(("STRING", "WSTRING", "CHAR", "WCHAR")):
+        return "''", ""
+    return "0", 0
+
+
+def value_diff(old_plc, new_plc, x, y):
+    p, q = start_values(old_plc, x), start_values(new_plc, y)
+    rows = []
+    for k in sorted(p.keys() | q.keys()):
+        ref = (q.get(k) or p.get(k))
+        s = p[k][1:3] if k in p else default_of(old_plc, x, ref[3]) or ("default", None)
+        t = q[k][1:3] if k in q else default_of(new_plc, y, ref[3]) or ("default", None)
+        if s[1] != t[1]:
+            rows.append(f"start value {ref[0]}: {s[0]} -> {t[0]}")
+    return rows if len(rows) <= 30 else rows[:30] + [f"... {len(rows) - 30} more start values"]
+
+
 def compare(old, new):
     out = [f"# What changed: {old.name} -> {new.name}", ""]
     before = len(out)
@@ -440,7 +495,7 @@ def compare(old, new):
                 if k not in x or k not in y:
                     rows.append(f"- {label} **{(y.get(k) or x.get(k)).name}**: {'added' if k in y else 'removed'}")
                     continue
-                d = block_diff(b, x[k], y[k])
+                d = block_diff(b, x[k], y[k]) + value_diff(a, b, x[k], y[k])
                 if d:
                     rows += [f"- {label} **{y[k].name}**"] + ["  - " + r for r in d]
         for k in sorted(set(a.tags) | set(b.tags)):
@@ -450,6 +505,15 @@ def compare(old, new):
                 rows.append(f"- Tag **{u.name}** ({u.type}, {u.address}): {'added' if t else 'removed'}")
             elif (s.type, s.address) != (t.type, t.address):
                 rows.append(f"- Tag **{t.name}**: {s.type} {s.address} -> {t.type} {t.address}")
+        if a.constants and b.constants:
+            for k in sorted(set(a.constants) | set(b.constants)):
+                s, t = a.constants.get(k), b.constants.get(k)
+                if s is None or t is None:
+                    rows.append(f"- Constant **{k.upper()}** ({show(t if s is None else s)}): {'added' if s is None else 'removed'}")
+                elif start_value(s) != start_value(t):
+                    rows.append(f"- Constant **{k.upper()}**: {show(s)} -> {show(t)}")
+        elif a.constants or b.constants:
+            rows.append(f"- PLC constants aren't in {(new if a.constants else old).name}, so they weren't compared. Exports have them since TiaExport 0.6.0.")
         if rows:
             out += [f"## {pn}", ""] + rows + [""]
     hw_a, hw_b = {" / ".join(r[:3]) for r in old.hardware}, {" / ".join(r[:3]) for r in new.hardware}
@@ -470,16 +534,18 @@ def block_diff(plc, x, y):
 
     def iface(b):
         rows_ = [("member", m) for m in b.members] + list(b.locals())
-        return {(sec, m.name): (type_text(m.type), show(m.init) if m.init is not None and not isinstance(getattr(m.init, "value", None), list) else "") for sec, m in rows_}
+        return {(sec, m.name): (type_text(m.type), show(m.init) if m.init is not None and not isinstance(getattr(m.init, "value", None), list) else "",
+                                start_value(m.init)) for sec, m in rows_}
     p, q = iface(x), iface(y)
     for k in p.keys() | q.keys():
-        if p.get(k) != q.get(k):
+        same = k in p and k in q and p[k][0] == q[k][0] and (p[k][1] == q[k][1] or p[k][1] and q[k][1] and p[k][2] == q[k][2])
+        if not same:
             sec, n = k
-            rows.append(f"{sec} {n}: " + ("added " + q[k][0] if k not in p else "removed" if k not in q else f"{' '.join(p[k]).strip()} -> {' '.join(q[k]).strip()}"))
+            rows.append(f"{sec} {n}: " + ("added " + q[k][0] if k not in p else "removed" if k not in q else f"{' '.join(p[k][:2]).strip()} -> {' '.join(q[k][:2]).strip()}"))
     rows.sort()
 
     def logic(b):
-        return [list(logic_lines(plc, None, b, n)) for n in b.networks]
+        return [[TIME_TEXT.sub(lambda m: m.group().upper(), ln) for ln in logic_lines(plc, None, b, n)] for n in b.networks]
     lx, ly = logic(x), logic(y)
     if lx != ly:
         import difflib

@@ -9,7 +9,7 @@ It reads TiaExport zips, SDBuild job files, and folders or single files with `.s
 | `review export.zip` | Findings: faults, HMI problems, breaks of your company's guidelines. `--json` for machines, `--only FLT,HMI` to narrow it |
 | `explain export.zip` | Program map: call tree, sequences with diagrams, IO list, logic of every block. `--short` without the logic |
 | `why export.zip "Db.signal"` | What turns a signal on or off, back to the inputs. Local variable: `Block/name` |
-| `diff old.zip new.zip` | What changed in blocks, types, tags, hardware |
+| `diff old.zip new.zip` | What changed in blocks, start values, types, tags, constants, hardware |
 | `check folder` | Checks new code before TIA: names, types, calls, faults, guidelines. Exit code 1 if something has to be fixed |
 | `test folder` | Runs `.plctest` files in the simulator (a one-file job can have its tests inside), with a simulated machine if there's a `machine.txt`. `--show` prints what happened over time ([how to write them](../../docs/plctest.md)) |
 | `play export.zip -o play.html` | Optional: a web page to click through the program yourself ([how](../../docs/simulator.md)) |
