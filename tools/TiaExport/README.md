@@ -70,4 +70,4 @@ v0.6.0.
 - 0.3.2: prints the disclaimer at the end.
 - 0.4.0: new name, TiaExport. Same tool.
 - 0.5.0: colors, borders and fonts of screen items. Ran in TIA V21 on 2026-12-29 through `export.cmd`: 161 blocks and data types, 305 channels, 232 HMI tags and 1 screen with 356 items, 0 failed. The main program matched the job file it was built from.
-- 0.6.0: PLC user constants, they were missing before. Only tested against `tools/mock-tia` so far.
+- 0.6.0: PLC user constants, they were missing before. Ran in TIA V21 on 2026-12-29: 6 constants, 0 failed.
