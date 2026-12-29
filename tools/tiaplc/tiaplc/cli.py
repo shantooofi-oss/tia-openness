@@ -221,20 +221,24 @@ def do_test(a):
     if a.machine:
         with open(a.machine, encoding="utf-8-sig") as f:
             machine = f.read()
-    files = []
-    for t in a.tests or ([a.input] if os.path.isdir(a.input) else [os.path.dirname(os.path.abspath(a.input))]):
-        if os.path.isdir(t):
-            files += sorted(glob.glob(os.path.join(t, "**", "*.plctest"), recursive=True))
-        elif os.path.exists(t):
-            files.append(t)
-        else:
-            raise FileNotFoundError(2, "", t)
-    if not files:
+    # a job file can carry its own tests (library blocks do). Otherwise they're files next to the code
+    tests = [] if a.tests else [(k, t) for k, t in prj.sources.items() if k.lower().endswith(".plctest")]
+    if not tests:
+        files = []
+        for t in a.tests or ([a.input] if os.path.isdir(a.input) else [os.path.dirname(os.path.abspath(a.input))]):
+            if os.path.isdir(t):
+                files += sorted(glob.glob(os.path.join(t, "**", "*.plctest"), recursive=True))
+            elif os.path.exists(t):
+                files.append(t)
+            else:
+                raise FileNotFoundError(2, "", t)
+        for f in files:
+            with open(f, encoding="utf-8-sig") as fh:
+                tests.append((f, fh.read()))
+    if not tests:
         return 1, "No .plctest files found. Write one next to the block, see docs/plctest.md.\n"
     out, good, total = [], 0, 0
-    for f in files:
-        with open(f, encoding="utf-8-sig") as fh:
-            text = fh.read()
+    for f, text in tests:
         unit = re.search(r"^\s*unit\s+\"?([^\"#\s]+)", text, re.M)
         plc = next((p for p in prj.plcs.values() if unit and p.block(unit.group(1))), next(iter(prj.plcs.values())))
         out.append(os.path.basename(f))

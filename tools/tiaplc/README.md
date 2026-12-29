@@ -11,7 +11,7 @@ It reads TiaExport zips, SDBuild job files, and folders or single files with `.s
 | `why export.zip "Db.signal"` | What turns a signal on or off, back to the inputs. Local variable: `Block/name` |
 | `diff old.zip new.zip` | What changed in blocks, types, tags, hardware |
 | `check folder` | Checks new code before TIA: names, types, calls, faults, guidelines. Exit code 1 if something has to be fixed |
-| `test folder` | Runs `.plctest` files in the simulator, with a simulated machine if there's a `machine.txt`. `--show` prints what happened over time ([how to write them](../../docs/plctest.md)) |
+| `test folder` | Runs `.plctest` files in the simulator (a one-file job can have its tests inside), with a simulated machine if there's a `machine.txt`. `--show` prints what happened over time ([how to write them](../../docs/plctest.md)) |
 | `play export.zip -o play.html` | Optional: a web page to click through the program yourself ([how](../../docs/simulator.md)) |
 | `pack folder -o job.txt` | One SDBuild job file, in the right order |
 | `guidelines my-guidelines.md` | Is your company's file OK, and which rules the tool checks. `--new` makes an empty one ([how](../../docs/guidelines.md)) |
