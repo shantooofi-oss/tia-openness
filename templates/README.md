@@ -21,7 +21,7 @@ Ready blocks in the Siemens style (`docs/siemens-starter.md`), each with its own
 |---|---|
 | Faults and the Siemens starter guidelines (`tiaplc check`) | OK, nothing Critical or Major |
 | Simulator (`tiaplc test`) | All tests pass, and the tests catch planted mistakes |
-| Compile in TIA V21 | **OK, 2026-12-23**, CPU 1512C-1 PN FW V2.9: 0 errors. One warning (`ValveOnOff` read its own output) was fixed and compiled again with 0 warnings |
+| Compile in TIA V21 | **OK, 2026-12-23**, CPU 1512C-1 PN FW V2.9: 0 errors. One warning (`ValveOnOff` read its own output) was fixed and compiled again with 0 warnings. `MotorStarter` changed on 2026-12-30 (a jammed start button no longer restarts it) and that version hasn't been compiled yet |
 | On a real machine | Not done |
 
 ```

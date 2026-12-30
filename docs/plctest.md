@@ -9,6 +9,7 @@ scan 100ms                   # scan time, 100 ms if left out
 test "no feedback gives a fault"
   stopOk = true              # set an input
   interlockOk = true
+  run 1 scan                 # the button starts released
   startPb = true
   run 1 scan
   startPb = false
