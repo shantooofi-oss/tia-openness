@@ -27,6 +27,7 @@ FUNCTION_BLOCK "MotorStarter"
     END_VAR
     VAR
         instFeedbackDelay : TON_TIME;
+        statStartEdge : Bool := TRUE;
     END_VAR
 
     {
@@ -36,7 +37,7 @@ FUNCTION_BLOCK "MotorStarter"
     }
     NETWORK
         RUNG wire#powerrail
-            Contact( #startPb )
+            P_Contact( operand := #startPb, bit := #statStartEdge )
             wire#w1
             Contact( #stopOk )
             Contact( #interlockOk )

@@ -20,7 +20,7 @@
   - id: NW1_TITLE
     en-US: Run command
   - id: NW1_COMMENT
-    en-US: Start latches it. Stop, a lost interlock or a fault drops it, and it needs a new start.
+    en-US: A new press of Start latches it. Stop, a lost interlock or a fault drops it. A start button that is held or jammed never starts it again, also not after a power loss.
   - id: NW2_TITLE
     en-US: Feedback check
   - id: NW2_COMMENT

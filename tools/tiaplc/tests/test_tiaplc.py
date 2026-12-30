@@ -86,6 +86,15 @@ class Checks(unittest.TestCase):
         self.one("HMI-02", "NoSuchTag")
         self.one("HMI-05", "BtnDead")
 
+    def test_start_value_for_a_member_that_does_not_exist(self):
+        files = {"PLC_1/a.scl": 'TYPE "typeA"\nVERSION : 0.1\n   STRUCT\n      high : Real;\n   END_STRUCT;\nEND_TYPE\n',
+                 "PLC_1/b.scl": 'DATA_BLOCK "Data"\nVERSION : 0.1\n   VAR\n      config : "typeA";\n      list : Array[0..2] of "typeA";\n      other : "typeElsewhere";\n   END_VAR\n'
+                                'BEGIN\n   config.high := 1.0;\n   list[1].high := 2.0;\n   other.any := 1;\n   config.isLiveZero := TRUE;\n   list[1].low := 3.0;\n   gone := 5;\nEND_DATA_BLOCK\n',
+                 "PLC_1/c.scl": 'FUNCTION_BLOCK "Unit"\n   VAR_INPUT\n      limit : Int;\n   END_VAR\n   VAR\n      statCount : Int;\n   END_VAR\nBEGIN\n   #statCount := #limit;\nEND_FUNCTION_BLOCK\n',
+                 "PLC_1/d.scl": 'DATA_BLOCK "InstUnit"\nVERSION : 0.1\n"Unit"\nBEGIN\n   limit := 4;\n   statCount := 1;\n   nope := 2;\nEND_DATA_BLOCK\n'}
+        hits = [f.what for f in checks.run(project(files))[0] if f.id == "SYN-02" and f.what.startswith("Start value")]
+        self.assertEqual(sorted(h.split("'")[1] for h in hits), ["gone", "isLiveZero", "low", "nope"], hits)
+
     def test_templates_have_nothing_to_fix(self):
         found, _, _ = checks.run(load(TEMPLATES), partial=True, rules=guidelines.load(STARTER))
         self.assertEqual([(f.id, f.where, f.what) for f in found if f.severity in ("Critical", "Major")], [])
@@ -264,6 +273,7 @@ class Simulator(unittest.TestCase):
     MUTANTS = [
         ("MotorStarter.s7dcl", "Contact( #stopOk )", "Contact( true )"), ("MotorStarter.s7dcl", "Contact( #interlockOk )", "Contact( true )"),
         ("MotorStarter.s7dcl", "I_Contact( #fault )", "Contact( true )"), ("MotorStarter.s7dcl", "END_RUNG wire#w1", "END_RUNG"),
+        ("MotorStarter.s7dcl", "P_Contact( operand := #startPb, bit := #statStartEdge )", "Contact( #startPb )"), ("MotorStarter.s7dcl", "statStartEdge : Bool := TRUE", "statStartEdge : Bool"),
         ("MotorStarter.s7dcl", "S_Coil( #fault )", "Coil( #fault )"), ("MotorReversing.s7dcl", "I_Contact( #instReverseOffDelay.Q )", "Contact( true )"),
         ("MotorReversing.s7dcl", "I_Contact( #instForwardOffDelay.Q )", "Contact( true )"), ("MotorReversing.s7dcl", "I_Contact( #runForward )", "Contact( #runForward )"),
         ("AlarmLatch.s7dcl", "P_Trig( #statAckEdge )", "Contact( true )"), ("AlarmLatch.s7dcl", "S_Coil( #unacknowledged )", "Coil( #unacknowledged )"),
@@ -498,7 +508,7 @@ class Cli(unittest.TestCase):
                 f.write('unit Other\ntest "t"\n run 1 scan\n')
             code, text = self.go("test", block)
             self.assertEqual(code, 0, text)
-            self.assertIn("4 of 4 tests passed", text)
+            self.assertIn("6 of 6 tests passed", text)
             with open(block, "a", encoding="utf-8") as f:
                 f.write('\ntest "wrong on purpose"\n  run 1 scan\n  expect runCmd\n')
             self.assertEqual(self.go("test", block)[0], 1)

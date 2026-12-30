@@ -273,6 +273,14 @@ def c_declared(ctx):
                 if bad:
                     seen.add(root + "." + bad)
                     ctx.add("SYN-02", a.where(), f"{ref_text(a.ref)}: '{bad}' doesn't exist there.", "Fix the member name, or add it to the DB.")
+    # start values in a data block, after BEGIN
+    for b in plc.ordered():
+        for ref, _ in b.inits:
+            bad = first_unknown(an, b, Ref("G", b.name, [("m", ref.name)] + list(ref.parts), ref.line))
+            if bad and (b.name, bad) not in seen:
+                seen.add((b.name, bad))
+                ctx.add("SYN-02", f"{b.name} / line {ref.line}", f"Start value for {'.'.join([ref.name] + [str(v) for k, v in ref.parts if k == 'm'])}: '{bad}' doesn't exist there.",
+                        "Fix the member name, or add it to the DB or its data type.")
     # types
     done = set()
     for b in list(plc.types.values()) + plc.ordered():

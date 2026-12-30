@@ -255,7 +255,7 @@ Motor starter with seal-in, interlock and feedback check
 | fault | output | Bool | no feedback in time, latched until reset |
 
 - Network 1: Run command
-  - #runCmd is on when (#startPb OR #runCmd) AND #stopOk AND #interlockOk AND NOT #fault
+  - #runCmd is on when (rising(#startPb) OR #runCmd) AND #stopOk AND #interlockOk AND NOT #fault
 - Network 2: Feedback check
   - calls #instFeedbackDelay.TON(IN := #runCmd AND NOT #runFeedback, pt := #feedbackTime, et => )
   - #fault is latched on when #instFeedbackDelay.Q

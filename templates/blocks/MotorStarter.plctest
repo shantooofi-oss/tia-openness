@@ -4,6 +4,7 @@ scan 100ms
 test "start seals in, stop drops it"
   stopOk = true
   interlockOk = true
+  run 1 scan
   startPb = true
   run 1 scan
   expect runCmd
@@ -18,8 +19,10 @@ test "start seals in, stop drops it"
 test "a lost interlock drops it and it doesn't restart by itself"
   stopOk = true
   interlockOk = true
+  run 1 scan
   startPb = true
   run 1 scan
+  expect runCmd
   startPb = false
   runFeedback = true
   interlockOk = false
@@ -32,6 +35,7 @@ test "a lost interlock drops it and it doesn't restart by itself"
 test "no feedback gives a fault after the time, not before"
   stopOk = true
   interlockOk = true
+  run 1 scan
   startPb = true
   run 1 scan
   startPb = false
@@ -43,6 +47,38 @@ test "no feedback gives a fault after the time, not before"
   resetPb = true
   run 1 scan
   expect not fault
+
+test "a jammed start button doesn't start it again"
+  stopOk = true
+  interlockOk = true
+  runFeedback = true
+  run 1 scan
+  startPb = true
+  run 1s
+  expect runCmd
+  interlockOk = false
+  run 1 scan
+  expect not runCmd
+  interlockOk = true
+  run 5s
+  expect not runCmd
+  startPb = false
+  run 1 scan
+  startPb = true
+  run 1 scan
+  expect runCmd
+
+test "a start button that is already on at power-up doesn't start it"
+  stopOk = true
+  interlockOk = true
+  startPb = true
+  run 5s
+  expect not runCmd
+  startPb = false
+  run 1 scan
+  startPb = true
+  run 1 scan
+  expect runCmd
 
 fuzz "never runs with stop pressed or interlock lost" 5000 scans
   always not runCmd or (stopOk and interlockOk)

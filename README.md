@@ -135,7 +135,7 @@ docs/                        your guidelines, list of checks, how to write tests
 | Team of agents | New (2026-12-28). Not used on a real job yet |
 | IO list | New (2026-12-28). The IO cards in the parts list went into a TIA V21 project. The steps haven't been used on a real job's list yet |
 | Company guidelines | Tested with one real company's guidelines on a real project, with the Siemens starter, and with a made-up company that names everything differently. No other company has used it yet |
-| Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). Not run on a machine |
+| Templates | Pass the check with the Siemens starter and the simulator, and compiled in TIA V21 with 0 errors (2026-12-23). `MotorStarter` changed after that and has to be compiled again. Not run on a machine |
 
 ## Rules for this repo
 

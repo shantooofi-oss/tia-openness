@@ -4,6 +4,7 @@ scan 100ms
 test "the pump starts from the button and stops on a lost interlock"
   "stopOk" = true
   "interlockOk" = true
+  run 1 scan
   "pumpStartPb" = true
   run 1 scan
   expect "pumpRunCmd"
